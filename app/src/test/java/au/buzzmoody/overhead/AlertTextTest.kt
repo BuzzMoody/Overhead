@@ -10,7 +10,7 @@ class AlertTextTest {
     fun `says what it is, how high, how fast and where to look`() {
         val text = Alerts.EXAMPLE.toText()
         assertEquals("Boeing 737-800 to Perth", text.title)
-        assertEquals("Look west, 20° up, 12 km away. 14,325 ft, 685 km/h", text.short)
+        assertEquals("West, 20° up, 12 km. 14,325 ft", text.short)
         assertEquals(
             """
             Look west, 20° up, 12 km away
@@ -26,7 +26,14 @@ class AlertTextTest {
     @Test
     fun `leaves out what isn't known`() {
         val text = Sighting(Plane("a", Position(0.004, 0.0)), from = home).toText()
-        assertEquals(AlertText("Aircraft", "Look north, under 1 km away", "Look north, under 1 km away"), text)
+        assertEquals(AlertText("Aircraft", "North, under 1 km", "Look north, under 1 km away"), text)
+    }
+
+    @Test
+    fun `shortens a long direction so that the height still fits`() {
+        val text = Sighting(Plane("a", Position(-0.1, -0.1), altitudeFt = 38_000), home).toText()
+        assertEquals("SW, 36° up, 16 km. 38,000 ft", text.short)
+        assertEquals("Look south-west, 36° up, 16 km away", text.full.lines().first())
     }
 
     @Test

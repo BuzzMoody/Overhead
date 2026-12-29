@@ -46,7 +46,9 @@ fun Sighting.toText(): AlertText {
     val identity = sentence(callsign, plane.registration, plane.owner)
     // Android only shows the first two lines of these, and the watch can show more.
     val full = listOf(look, movement, course, identity).filter(String::isNotEmpty).joinToString("\n")
-    val short = listOf(look, sentence(altitude, speed)).filter(String::isNotEmpty).joinToString(". ")
+    // An alert that isn't opened out has one short line, so this is only what fits: "SW" instead of "south-west".
+    val direction = compass(bearing).split("-").let { if (it.size > 1) it.joinToString("") { word -> word.take(1) }.uppercase() else it[0] }
+    val short = listOfNotNull(sentence("$direction,$up $away"), altitude).joinToString(". ")
 
     return AlertText(label + name + destination, short, full)
 }

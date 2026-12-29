@@ -88,7 +88,8 @@ Yellow and ink, like the signs at an airport, with planes as the shapes you'd se
   heading.
 - **Alerts:** if there's a destination, the map is the big picture and the airline's logo is in the corner, or the photo if
   there's no logo. If there isn't, the photo is the big picture and the map is in the corner. Android only shows the first
-  two lines of the words, so where to look comes first, then height and speed.
+  two lines of the words, so where to look comes first, then height and speed. Before it's opened out there's only room
+  for one short line, such as "SW, 20° up, 12 km. 14,325 ft".
 - **Screens** use Material 3 components, with two columns when there's room, such as on an open Fold.
 
 ## Build it
