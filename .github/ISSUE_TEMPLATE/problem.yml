@@ -1,0 +1,40 @@
+name: Report a problem
+description: Something in Overhead isn't working
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Leave out anything private, such as API keys or your exact location.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What went wrong?
+      description: Say what happened and what you expected. If it's about one plane, give its callsign or registration and the time. You can paste a screenshot here.
+      placeholder: A helicopter flew right over at 2:15 pm, and I didn't get an alert.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options: [Phone, Watch, Both]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Overhead version
+      description: It's under App info in Android's settings.
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone and watch
+      placeholder: Pixel 10 Pro Fold, vívoactive 5
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: For example, whether it happens every time.

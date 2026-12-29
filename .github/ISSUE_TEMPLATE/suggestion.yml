@@ -1,0 +1,22 @@
+name: Suggest a feature
+description: Something you'd like Overhead to do, or do differently
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Overhead to do?
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: How would it help you?
+      description: Say when you'd use it, and what you do now instead.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: For example, a website or API the information could come from, or a screenshot of another app that does this.

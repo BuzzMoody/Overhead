@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-label="Overhead">
+<rect x="2" y="2" width="1276" height="396" rx="42" fill="#F3F6F2"/>
+<rect x="10.5" y="10.5" width="1259" height="379" rx="34" fill="#8CCBF2" stroke="#0D1F2D" stroke-width="9"/>
+<path d="M70 330Q210 300 330 190" fill="none" stroke="#F3F6F2" stroke-width="10" stroke-dasharray="26 20" stroke-linecap="round"/>
+<g transform="translate(350 168) rotate(48) scale(1.25)" fill="#F2591D" stroke="#0D1F2D" stroke-width="7" stroke-linejoin="round"><path d="M0-88C10-88 14-70 14-54V-22L84 22V40L14 20V56L34 72V86L0 76L-34 86V72L-14 56V20L-84 40V22L-14-22V-54C-14-70-10-88 0-88Z"/></g>
+<g font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#0D1F2D"><text x="510" y="212" font-size="128" font-weight="800">Overhead</text><text x="516" y="284" font-size="38" font-weight="600">Know what's flying over you.</text></g>
+</svg>
