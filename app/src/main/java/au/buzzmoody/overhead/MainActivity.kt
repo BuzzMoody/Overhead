@@ -121,7 +121,7 @@ private fun MainScreen() {
 
     val setup = @Composable {
         if (!access.location || !access.notifications) {
-            Setup("Overhead needs your location to find planes near you, and to be able to send notifications.") {
+            Setup("Overhead needs your location to find aircraft near you, and to be able to send notifications.") {
                 ask.launch(
                     arrayOf(
                         Manifest.permission.ACCESS_FINE_LOCATION,
@@ -235,7 +235,7 @@ private fun Watching(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Watch for planes", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            Text("Watch for aircraft", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             Switch(
                 settings.on,
                 onCheckedChange = null,
@@ -284,7 +284,7 @@ private fun NearbyMap(nearby: Nearby?, settings: Settings) {
     val count = nearby.planes.size
     Image(
         picture,
-        contentDescription = "Map of ${if (count == 1) "1 plane" else "$count planes"} within $outer km of you",
+        contentDescription = "Map of $count aircraft within $outer km of you",
         modifier = Modifier
             .padding(horizontal = 8.dp)
             .fillMaxWidth()
@@ -310,13 +310,13 @@ private fun Choices(settings: Settings, update: ((Settings) -> Settings) -> Unit
         }
     }
     Group("How close") {
-        Distance(0, "Low planes", "Under 10,000 ft", settings.lowKm, 2..FURTHEST_KM) { km -> update { it.copy(lowKm = km) } }
-        Distance(1, "High planes", "10,000 ft and up", settings.highKm, 5..FURTHEST_KM) { km ->
+        Distance(0, "Low aircraft", "Under 10,000 ft", settings.lowKm, 2..FURTHEST_KM) { km -> update { it.copy(lowKm = km) } }
+        Distance(1, "High aircraft", "10,000 ft and up", settings.highKm, 5..FURTHEST_KM) { km ->
             update { it.copy(highKm = km) }
         }
     }
     Group("After sunset, only alert for") {
-        Toggle(0, "Low commercial planes", Shape.AIRLINER, settings.nightLowCommercial) { on ->
+        Toggle(0, "Low commercial aircraft", Shape.AIRLINER, settings.nightLowCommercial) { on ->
             update { it.copy(nightLowCommercial = on) }
         }
         Toggle(1, "Military", Shape.MILITARY, settings.nightMilitary) { on -> update { it.copy(nightMilitary = on) } }
@@ -341,7 +341,7 @@ private fun Sources() {
 }
 
 private val SOURCES = listOf(
-    Triple("Planes", "adsb.fi", "https://adsb.fi"),
+    Triple("Aircraft", "adsb.fi", "https://adsb.fi"),
     Triple("Streets", "OpenFreeMap", "https://openfreemap.org"),
     Triple("Map shapes", "© OpenMapTiles", "https://www.openmaptiles.org"),
     Triple("Map data", "© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"),

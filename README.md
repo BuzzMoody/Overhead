@@ -1,29 +1,30 @@
 # ![Overhead](.github/banner.svg)
 
-An Android app that tells you when a plane is close enough to see, on your phone and your Garmin watch.
+An Android app that tells you when an aircraft is close enough to see, on your phone and your Garmin watch.
 
 ## What it does
 
 - **Tells you where to look.** Each alert starts with the direction, how far up and how far away, then says what kind of
-  plane it is, how high and how fast.
-- **Shows it on a map.** You're in the middle, with the plane, where it has been and where it's heading around you. The map
+  aircraft it is, how high and how fast.
+- **Shows it on a map.** You're in the middle, with the aircraft, where it has been and where it's heading around you. The map
   is dark after sunset.
-- **Has streets or satellite pictures** behind the planes, whichever you choose.
-- **Says where it's going,** for most airline flights, with the airline's logo. Small planes don't have a published
+- **Has streets or satellite pictures** behind the aircraft, whichever you choose.
+- **Says where it's going,** for most airline flights, with the airline's logo. Small aircraft don't have a published
   destination, so their alerts have a photo instead, with the map in the corner.
-- **Shows every plane near you** on a map in the app.
-- **Links to the flight.** Tap an alert to open that plane on [ADS-B Exchange](https://globe.adsbexchange.com/).
-- **Lets you choose how close.** Low planes, under 10,000 ft, count within 10 km, and higher ones within 30 km. You can
+- **Shows every aircraft near you** on a map in the app.
+- **Links to the flight.** Tap an alert to open that aircraft on [ADS-B Exchange](https://globe.adsbexchange.com/).
+- **Lets you choose how close.** Low aircraft, under 10,000 ft, count within 10 km, and higher ones within 30 km. You can
   change both, up to 100 km.
-- **Stays quieter at night.** Every plane counts in daylight. After sunset, only the kinds you pick do: low commercial
-  planes, military aircraft and police aircraft.
+- **Stays quieter at night.** Every aircraft counts in daylight. After sunset, only the kinds you pick do: low commercial,
+  military and police aircraft.
+- **Clears up after itself.** An alert goes away once its aircraft is out of range, or after 30 minutes at most.
 
 ## Get started
 
 You need a phone with Android 15 or later.
 
 1. Download `Overhead.apk` from the [latest release](https://github.com/BuzzMoody/Overhead/releases/latest) and open it.
-2. Open Overhead, choose **Allow**, and turn on **Watch for planes**.
+2. Open Overhead, choose **Allow**, and turn on **Watch for aircraft**.
 3. To have it start by itself after your phone restarts, choose **Allow** again and pick **Allow all the time**.
 4. Choose **Send an example alert** to see how alerts look. To get them on a Garmin watch, turn on notifications for
    Overhead in Garmin Connect.
@@ -37,8 +38,8 @@ notification settings.
 
 ## Your location
 
-Overhead sends your position, rounded to about 1 km, to [adsb.fi](https://adsb.fi), which supplies the planes. To
-find photos and destinations, it also asks [hexdb.io](https://hexdb.io) about each plane it alerts you to, and GitHub for
+Overhead sends your position, rounded to about 1 km, to [adsb.fi](https://adsb.fi), which supplies the aircraft. To
+find photos and destinations, it also asks [hexdb.io](https://hexdb.io) about each aircraft it alerts you to, and GitHub for
 that airline's routes and logo. Some photos load from Planespotters.net. Maps come from
 [OpenFreeMap](https://openfreemap.org), and satellite pictures from [EOX](https://cloudless.eox.at). They can tell roughly
 which area you're in from the parts of the map that are fetched. Nothing else leaves your phone.

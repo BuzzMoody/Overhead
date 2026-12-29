@@ -19,8 +19,10 @@ data class Settings(
 
     val alertsAtNight get() = nightLowCommercial || nightMilitary || nightPolice
 
+    fun rangeKm(plane: Plane) = if (plane.isLow) lowKm else highKm
+
     fun allows(plane: Plane, distanceKm: Double, daytime: Boolean): Boolean {
-        if (distanceKm > if (plane.isLow) lowKm else highKm) return false
+        if (distanceKm > rangeKm(plane)) return false
         return daytime || when (plane.kind) {
             Kind.MILITARY -> nightMilitary
             Kind.POLICE -> nightPolice
@@ -45,10 +47,14 @@ data class Sighting(
     val bearing = bearing(from, plane.position)
 }
 
-/** Picks the planes to alert for, once each time they come past. */
+/** Picks the planes to alert for, once each time they come past, and says when they've gone. */
 class Spotter {
     private val lastSeen = mutableMapOf<String, Instant>()
     private val trails = mutableMapOf<String, Trail>()
+
+    /** When each plane that has an alert was last in range. */
+    private val alerted = mutableMapOf<String, Instant>()
+    private val gone = mutableSetOf<String>()
 
     private class Trail(var updated: Instant, val points: MutableList<Position> = mutableListOf())
 
@@ -57,11 +63,36 @@ class Spotter {
         val daytime = isDaytime(now, from)
         val sightings = planes.map { Sighting(it, from, trails[it.hex]?.points.orEmpty().toList()) }
         follow(planes, now)
+        for (sighting in sightings) {
+            val hex = sighting.plane.hex
+            if (hex !in alerted) continue
+            // A little further than for a new alert, so that one near the edge doesn't vanish as soon as it's shown.
+            if (sighting.distanceKm <= settings.rangeKm(sighting.plane) * STAYS_UNTIL) {
+                alerted[hex] = now
+            } else {
+                alerted -= hex
+                gone += hex
+            }
+        }
         return sightings
             .filter { settings.allows(it.plane, it.distanceKm, daytime) }
             // Always put, so a plane that circles for an hour still only alerts once.
             .filter { lastSeen.put(it.plane.hex, now) == null }
+            .onEach {
+                alerted[it.plane.hex] = now
+                gone -= it.plane.hex
+            }
             .sortedBy { it.distanceKm }
+    }
+
+    /**
+     * The planes whose alerts are out of date, once each. That's any that have flown out of range, or haven't been seen
+     * for a few minutes, such as after landing or when there's no connection.
+     */
+    fun takeGone(now: Instant): Set<String> {
+        val lost = alerted.filterValues { it < now - LOST_AFTER }.keys.toSet()
+        alerted -= lost
+        return (gone + lost).also { gone.clear() }
     }
 
     private fun follow(planes: List<Plane>, now: Instant) {
@@ -79,5 +110,7 @@ class Spotter {
         val FORGET_AFTER: Duration = Duration.ofMinutes(30)
         private val LONGEST_GAP = Duration.ofMinutes(5)
         private const val LONGEST_TRAIL = 15
+        private const val STAYS_UNTIL = 1.2
+        private val LOST_AFTER = Duration.ofMinutes(3)
     }
 }

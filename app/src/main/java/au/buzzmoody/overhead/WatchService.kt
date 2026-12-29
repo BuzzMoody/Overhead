@@ -69,6 +69,8 @@ class WatchService : LifecycleService() {
         if (watching == null) {
             @SuppressLint("WakelockTimeout") // Released in onDestroy.
             wakeLock.acquire()
+            // Any from before a restart, as nothing is keeping track of them.
+            alerts.clearAll()
             watching = lifecycleScope.launch { watch() }
         }
         return START_STICKY
@@ -78,6 +80,7 @@ class WatchService : LifecycleService() {
         if (wakeLock.isHeld) wakeLock.release()
         status.value = null
         nearby.value = null
+        alerts.clearAll()
         super.onDestroy()
     }
 
@@ -87,11 +90,12 @@ class WatchService : LifecycleService() {
             val wait = try {
                 check().also { failures = 0 }
             } catch (e: IOException) {
-                Log.w(TAG, "Couldn't get planes", e)
-                status.value = "Couldn't get planes at ${time()}. Trying again soon."
+                Log.w(TAG, "Couldn't get aircraft", e)
+                status.value = "Couldn't get aircraft at ${time()}. Trying again soon."
                 // 1, 2, 4 and then 8 minutes, so a service that's struggling isn't made worse.
                 CHECK_EVERY * (1 shl failures++.coerceAtMost(3))
             }
+            spotter.takeGone(Instant.now()).forEach(alerts::clear)
             delay(wait)
         }
     }
@@ -117,7 +121,7 @@ class WatchService : LifecycleService() {
         val close = planes.filter { distanceKm(here, it.position) <= radius }
         val count = close.size
         nearby.value = Nearby(here, close)
-        status.value = "Checked at ${time()}: ${if (count == 1) "1 plane" else "$count planes"} within $radius km"
+        status.value = "Checked at ${time()}: $count aircraft within $radius km"
         return CHECK_EVERY
     }
 
