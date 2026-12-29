@@ -48,6 +48,8 @@ data class Plane(
 
         private fun parse(o: JSONObject): Plane? {
             if (!o.has("lat") || !o.has("lon") || o.opt("alt_baro") == "ground") return null
+            // Airport vehicles and masts, which send positions too.
+            if (o.optString("category").startsWith("C") || o.optString("t") in setOf("GND", "TWR")) return null
             if (o.optDouble("seen_pos", 0.0) > OLDEST_POSITION_SECONDS) return null
             return Plane(
                 hex = o.getString("hex"),

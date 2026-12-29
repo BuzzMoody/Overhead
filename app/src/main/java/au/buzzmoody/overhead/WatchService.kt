@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.location.Location
 import android.location.LocationManager
 import android.location.LocationRequest
@@ -16,6 +18,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
+import java.io.File
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalTime
@@ -26,6 +29,8 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +45,7 @@ class WatchService : LifecycleService() {
     private val alerts by lazy { Alerts(this) }
     private val spotter = Spotter()
     private val source: PlaneSource = AdsbFi
+    private val routes by lazy { RouteBook(File(cacheDir, "routes")) }
     private var watching: Job? = null
 
     // The phone would otherwise sleep between checks once its screen has been off for a while.
@@ -101,11 +107,39 @@ class WatchService : LifecycleService() {
         }
 
         val radius = maxOf(settings.lowKm, settings.highKm)
-        val planes = withContext(Dispatchers.IO) { source.planesNear(here, radius) }
-        spotter.pick(planes, here, settings, Instant.now()).forEach(alerts::show)
+        // Looks further than it alerts, so that it has seen where a plane came from.
+        val planes = withContext(Dispatchers.IO) { source.planesNear(here, radius + LOOK_FURTHER_KM) }
+        for (sighting in spotter.pick(planes, here, settings, Instant.now())) lifecycleScope.launch { alert(sighting) }
         val count = planes.count { distanceKm(here, it.position) <= radius }
         status.value = "Checked at ${time()}: ${if (count == 1) "1 plane" else "$count planes"} within $radius km"
         return CHECK_EVERY
+    }
+
+    /** Finds out more about a plane, but not for so long that it has gone by the time you look up. */
+    private suspend fun alert(sighting: Sighting) = coroutineScope {
+        val leg = async { quickly { routes.legFor(sighting.plane) } }
+        val photo = async {
+            quickly {
+                Photos.of(sighting.plane)?.let { photo ->
+                    fetch(photo.address, LARGEST_PHOTO)?.let(::decodePhoto)?.let { photo to it }
+                }
+            }
+        }
+        alerts.show(sighting.copy(leg = leg.await()), photo.await()?.first, photo.await()?.second)
+    }
+
+    /** Runs something that blocks, and goes on without it if it fails or takes too long. */
+    private suspend fun <T> quickly(find: () -> T?): T? {
+        // A download can't be interrupted, so it's left to finish on its own instead of being waited for.
+        val finding = lifecycleScope.async(Dispatchers.IO) {
+            try {
+                find()
+            } catch (e: IOException) {
+                Log.w(TAG, "Couldn't find out more", e)
+                null
+            }
+        }
+        return withTimeoutOrNull(FIND_TIMEOUT) { finding.await() }
     }
 
     private suspend fun locate(): Position? {
@@ -143,6 +177,9 @@ class WatchService : LifecycleService() {
         private val NIGHT_WAIT = 5.minutes
         private val FRESH_FOR = 2.minutes
         private val USABLE_FOR = 30.minutes
+        private const val LOOK_FURTHER_KM = 30
+        private const val LARGEST_PHOTO = 5_000_000
+        private val FIND_TIMEOUT = 8.seconds
         private val LOCATE_TIMEOUT = 20.seconds
 
         private val status = MutableStateFlow<String?>(null)
@@ -159,6 +196,17 @@ class WatchService : LifecycleService() {
         }
     }
 }
+
+/** Reads a photo at about the size a notification shows it, whatever size it is. */
+private fun decodePhoto(bytes: ByteArray): Bitmap? {
+    val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
+    var shrink = 1
+    while (size.outWidth / (shrink * 2) >= PHOTO_WIDTH) shrink *= 2
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = shrink })
+}
+
+private const val PHOTO_WIDTH = 800
 
 class RestartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
