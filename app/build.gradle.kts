@@ -4,7 +4,7 @@ plugins {
 }
 
 // The Release workflow raises this.
-val appVersion = "0.0.0"
+val appVersion = "0.1.0"
 
 android {
     namespace = "au.buzzmoody.overhead"
