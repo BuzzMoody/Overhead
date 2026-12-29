@@ -2,26 +2,39 @@
 
 An Android app that tells you when a plane is close enough to see, on your phone and your Garmin watch.
 
-> [!NOTE]
-> Overhead is at the planning stage. Nothing below can be installed yet.
+## What it does
 
-## What it will do
-
-- **Tell you what's up there.** Each alert says what kind of plane it is, how high and fast it is, how far away it is
+- **Tells you what's up there.** Each alert says what kind of plane it is, how high and fast it is, how far away it is
   and which way to look.
-- **Link to the flight.** Tap an alert to open that plane on [ADS-B Exchange](https://globe.adsbexchange.com/).
-- **Show where it's going.** Alerts will add a photo, the course and the destination when they can be found. Many
-  small planes don't have a published destination.
-- **Work on your wrist.** Alerts will also show on a Garmin watch, starting with the vívoactive 5.
-- **Leave you alone at night.** Alerts are for daytime. Only the kinds you pick can get through after dark: low
-  commercial planes, military aircraft, and police planes and helicopters.
+- **Links to the flight.** Tap an alert to open that plane on [ADS-B Exchange](https://globe.adsbexchange.com/).
+- **Lets you choose how close.** Low planes, under 10,000 ft, count within 10 km, and higher ones within 30 km. You can
+  change both.
+- **Stays quieter at night.** Every plane counts in daylight. After sunset, only the kinds you pick do: low commercial
+  planes, military aircraft and police aircraft.
 
-## Plan
+## Get started
 
-1. Phone alerts
-2. Photos, destinations and courses
-3. Garmin
-4. Tuning the distances, repeat alerts and battery use
+You need a phone with Android 15 or later.
+
+1. Download `Overhead.apk` from the [latest release](https://github.com/BuzzMoody/Overhead/releases/latest) and open it.
+2. Open Overhead, choose **Allow**, and turn on **Watch for planes**.
+3. To have it start by itself after your phone restarts, choose **Allow** again and pick **Allow all the time**.
+4. Choose **Send an example alert** to see how alerts look. To get them on a Garmin watch, turn on notifications for
+   Overhead in Garmin Connect.
+
+While it's watching, Android shows a quiet notification. You can hide it by turning off **Watching** in the app's
+notification settings.
+
+## What's next
+
+- A photo of the plane, its course and its destination. Many small planes don't have a published destination.
+- More on Garmin watches, starting with the vívoactive 5.
+- Tuning the distances, repeat alerts and battery use.
+
+## Your location
+
+Overhead sends your position, rounded to about 1 km, to [adsb.fi](https://adsb.fi), which supplies the planes. Nothing
+else leaves your phone.
 
 ## Help
 

@@ -1,0 +1,93 @@
+# Raises the version, builds and signs the app and publishes it as a GitHub release.
+# Start it by hand: Actions > Release > Run workflow.
+# Nothing is saved to the repository until the tests and the build have passed.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to increase
+        required: true
+        type: choice
+        options: [patch, minor, major]
+      summary:
+        description: Opening paragraph for the release notes, in plain English (optional)
+        type: string
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      # Android only installs an update signed with the same key as the version before it.
+      - name: Get the signing key
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then echo "::error::The KEYSTORE secret is missing."; exit 1; fi
+          base64 -d <<< "$KEYSTORE" > "$RUNNER_TEMP/release.jks"
+
+      - name: Raise the version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          current=$(sed -n 's/^val appVersion = "\(.*\)"$/\1/p' app/build.gradle.kts)
+          IFS=. read -r major minor patch <<< "$current"
+          case "$BUMP" in
+            major) next="$((major + 1)).0.0" ;;
+            minor) next="$major.$((minor + 1)).0" ;;
+            patch) next="$major.$minor.$((patch + 1))" ;;
+          esac
+          sed -i "s/^val appVersion = \"$current\"$/val appVersion = \"$next\"/" app/build.gradle.kts
+          echo "next=v$next" >> "$GITHUB_OUTPUT"
+
+      - name: Write the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUMMARY: ${{ inputs.summary }}
+          VERSION: ${{ steps.version.outputs.next }}
+        run: .github/scripts/release-notes.sh | tee "$RUNNER_TEMP/notes.md"
+
+      - name: Build
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease --no-configuration-cache
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Overhead.apk"
+          rm "$KEYSTORE_FILE"
+
+      # The push fails if something was merged in the meantime.
+      - name: Tag and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.next }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Release $VERSION" -- app/build.gradle.kts
+          git tag "$VERSION"
+          git push --atomic origin main "$VERSION"
+          gh release create "$VERSION" "$RUNNER_TEMP/Overhead.apk" --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"

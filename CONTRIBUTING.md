@@ -26,8 +26,10 @@ For anything bigger than a small fix, please suggest it first.
 ### Make your change
 
 1. Make a branch from the latest `main`.
-2. Add tests for anything that could go wrong without being noticed.
-3. If you changed something people will notice, update the README.
+2. Read [Developing Overhead](DEVELOPMENT.md): how it works, what each file does and how to build it.
+3. Add tests for anything that could go wrong without being noticed.
+4. Run `./gradlew lintDebug testDebugUnitTest`.
+5. If you changed something people will notice, update the README.
 
 ### Open a pull request
 
@@ -36,6 +38,7 @@ Keep it to one change, and fill in both parts of the template:
 - **Release notes:** what changes for people using the app, in plain English. This is copied into the release as is.
 - **Details:** how it works, what you tested, and what you didn't.
 
-Add a screenshot if something looks different. Leave the version number alone: a release raises it.
+Add a screenshot if something looks different. GitHub runs the checks on every pull request.
+Leave the version number alone: a release raises it.
 
 Overhead is under the [MIT licence](LICENSE), and what you contribute is shared under it too.

@@ -1,0 +1,170 @@
+package au.buzzmoody.overhead
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.location.Location
+import android.location.LocationManager
+import android.location.LocationRequest
+import android.os.CancellationSignal
+import android.os.PowerManager
+import android.os.SystemClock
+import android.util.Log
+import androidx.lifecycle.LifecycleService
+import androidx.lifecycle.lifecycleScope
+import java.io.IOException
+import java.time.Instant
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import kotlin.coroutines.resume
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Looks for planes for as long as it runs. */
+class WatchService : LifecycleService() {
+    private val store by lazy { SettingsStore.of(this) }
+    private val alerts by lazy { Alerts(this) }
+    private val spotter = Spotter()
+    private val source: PlaneSource = AdsbFi
+    private var watching: Job? = null
+
+    // The phone would otherwise sleep between checks once its screen has been off for a while.
+    private val wakeLock by lazy {
+        getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "overhead:watching")
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        try {
+            startForeground(Alerts.WATCHING_ID, alerts.watching(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        } catch (e: SecurityException) {
+            // Android refuses if the app may no longer use the location.
+            Log.w(TAG, "Couldn't start", e)
+            status.value = "Stopped: Overhead needs your location all the time"
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (watching == null) {
+            @SuppressLint("WakelockTimeout") // Released in onDestroy.
+            wakeLock.acquire()
+            watching = lifecycleScope.launch { watch() }
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        if (wakeLock.isHeld) wakeLock.release()
+        status.value = null
+        super.onDestroy()
+    }
+
+    private suspend fun watch() {
+        var failures = 0
+        while (true) {
+            val wait = try {
+                check().also { failures = 0 }
+            } catch (e: IOException) {
+                Log.w(TAG, "Couldn't get planes", e)
+                status.value = "Couldn't get planes at ${time()}. Trying again soon."
+                // 1, 2, 4 and then 8 minutes, so a service that's struggling isn't made worse.
+                CHECK_EVERY * (1 shl failures++.coerceAtMost(3))
+            }
+            delay(wait)
+        }
+    }
+
+    /** Checks once, and says how long to wait before the next one. */
+    private suspend fun check(): Duration {
+        val settings = store.settings.value
+        val here = locate()
+        if (here == null) {
+            status.value = "Can't find where you are. Is location turned on?"
+            return CHECK_EVERY
+        }
+        if (!settings.alertsAtNight && !isDaytime(Instant.now(), here)) {
+            status.value = "Waiting for sunrise"
+            return NIGHT_WAIT
+        }
+
+        val radius = maxOf(settings.lowKm, settings.highKm)
+        val planes = withContext(Dispatchers.IO) { source.planesNear(here, radius) }
+        spotter.pick(planes, here, settings, Instant.now()).forEach(alerts::show)
+        val count = planes.count { distanceKm(here, it.position) <= radius }
+        status.value = "Checked at ${time()}: ${if (count == 1) "1 plane" else "$count planes"} within $radius km"
+        return CHECK_EVERY
+    }
+
+    private suspend fun locate(): Position? {
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            return null
+        }
+        val manager = getSystemService(LocationManager::class.java)
+        val provider = LocationManager.FUSED_PROVIDER
+        val last = manager.getLastKnownLocation(provider)
+        if (last != null && last.age() < FRESH_FOR) return last.position()
+
+        val request = LocationRequest.Builder(0).setQuality(LocationRequest.QUALITY_BALANCED_POWER_ACCURACY).build()
+        val current = withTimeoutOrNull(LOCATE_TIMEOUT) {
+            suspendCancellableCoroutine<Location?> { waiting ->
+                val cancel = CancellationSignal()
+                waiting.invokeOnCancellation { cancel.cancel() }
+                manager.getCurrentLocation(provider, request, cancel, mainExecutor) {
+                    if (waiting.isActive) waiting.resume(it)
+                }
+            }
+        }
+        return (current ?: last?.takeIf { it.age() < USABLE_FOR })?.position()
+    }
+
+    private fun Location.age(): Duration =
+        ((SystemClock.elapsedRealtimeNanos() - elapsedRealtimeNanos) / 1_000_000_000).seconds
+
+    private fun Location.position() = Position(latitude, longitude)
+
+    private fun time() = LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm a"))
+
+    companion object {
+        private const val TAG = "Overhead"
+        private val CHECK_EVERY = 1.minutes
+        private val NIGHT_WAIT = 5.minutes
+        private val FRESH_FOR = 2.minutes
+        private val USABLE_FOR = 30.minutes
+        private val LOCATE_TIMEOUT = 20.seconds
+
+        private val status = MutableStateFlow<String?>(null)
+
+        /** What the service last did, for the screen. Null when it isn't running. */
+        val currentStatus: StateFlow<String?> = status
+
+        fun start(context: Context) {
+            context.startForegroundService(Intent(context, WatchService::class.java))
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, WatchService::class.java))
+        }
+    }
+}
+
+class RestartReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val allowed = context.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        if (allowed && SettingsStore.of(context).settings.value.on) WatchService.start(context)
+    }
+}
