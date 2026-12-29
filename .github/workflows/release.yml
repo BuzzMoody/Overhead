@@ -29,6 +29,7 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Draft releases can only be read with write access.
     permissions:
       contents: write
       pull-requests: read
@@ -91,3 +92,6 @@ jobs:
           git tag "$VERSION"
           git push --atomic origin main "$VERSION"
           gh release create "$VERSION" "$RUNNER_TEMP/Overhead.apk" --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          # Its notes have been used, if there was one.
+          gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft) | .id' |
+            xargs -rI{} gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/{}"
