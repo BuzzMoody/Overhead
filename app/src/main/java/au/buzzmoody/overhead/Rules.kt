@@ -11,6 +11,8 @@ data class Settings(
     val nightMilitary: Boolean = true,
     val nightPolice: Boolean = true,
 ) {
+    val furthestKm get() = maxOf(lowKm, highKm)
+
     val alertsAtNight get() = nightLowCommercial || nightMilitary || nightPolice
 
     fun allows(plane: Plane, distanceKm: Double, daytime: Boolean): Boolean {
@@ -23,6 +25,9 @@ data class Settings(
         }
     }
 }
+
+/** The planes that are close enough to alert for, whether or not they did. */
+data class Nearby(val here: Position, val planes: List<Plane>)
 
 data class Sighting(
     val plane: Plane,

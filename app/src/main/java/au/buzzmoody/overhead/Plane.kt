@@ -4,6 +4,9 @@ import org.json.JSONObject
 
 enum class Kind { MILITARY, POLICE, COMMERCIAL, OTHER }
 
+/** What it looks like from below. */
+enum class Shape { AIRLINER, LIGHT_PLANE, HELICOPTER, MILITARY }
+
 data class Plane(
     val hex: String,
     val position: Position,
@@ -16,6 +19,8 @@ data class Plane(
     val speedKnots: Double? = null,
     val track: Double? = null,
     val military: Boolean = false,
+    /** What the plane says it is, such as A1 for a light plane. */
+    val category: String? = null,
 ) {
     val kind: Kind
         get() = when {
@@ -27,11 +32,24 @@ data class Plane(
             else -> Kind.OTHER
         }
 
+    val shape: Shape
+        get() = when {
+            category == "A7" -> Shape.HELICOPTER
+            military -> Shape.MILITARY
+            category == "A1" -> Shape.LIGHT_PLANE
+            kind == Kind.COMMERCIAL || category in LARGER -> Shape.AIRLINER
+            else -> Shape.LIGHT_PLANE
+        }
+
+    /** The three letters of the airline it's flying for, such as QFA. */
+    val airline: String? get() = callsign?.takeIf { kind == Kind.COMMERCIAL }?.take(3)
+
     /** Unknown counts as low, as it's mostly small planes that don't send their altitude. */
     val isLow: Boolean get() = altitudeFt == null || altitudeFt < LOW_BELOW_FT
 
     companion object {
         const val LOW_BELOW_FT = 10_000
+        private val LARGER = setOf("A2", "A3", "A4", "A5")
         private const val OLDEST_POSITION_SECONDS = 60.0
 
         /** Like POL30, which Australian police aircraft use. */
@@ -63,6 +81,7 @@ data class Plane(
                 speedKnots = o.number("gs"),
                 track = o.number("track"),
                 military = o.optInt("dbFlags") and 1 != 0,
+                category = o.text("category"),
             )
         }
 

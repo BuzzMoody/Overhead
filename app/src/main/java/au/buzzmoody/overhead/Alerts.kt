@@ -8,8 +8,15 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
+import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import java.time.Duration
+import java.time.Instant
+
+/** What an alert can go without: a photo, the map behind the course and the airline's logo. */
+class Extras(val photo: LoadedPhoto? = null, val map: Bitmap? = null, val logo: Bitmap? = null)
+
+class LoadedPhoto(val photo: Photo, val picture: Bitmap)
 
 /** Posts notifications: one for each plane, and the quiet one Android needs while the app is watching. */
 class Alerts(private val context: Context) {
@@ -29,35 +36,46 @@ class Alerts(private val context: Context) {
         )
     }
 
-    /** With a photo, the course goes in the corner. Without one, it gets the big space. */
-    fun show(sighting: Sighting, photo: Photo? = null, picture: Bitmap? = null) {
+    /**
+     * If it's known where the plane is going, the map gets the big space and the airline's logo the corner, or the photo if
+     * there's no logo. Otherwise, the photo gets the big space and the map the corner.
+     */
+    fun show(sighting: Sighting, extras: Extras = Extras()) {
         val text = sighting.toText()
+        val night = !isDaytime(Instant.now(), sighting.from)
         val open = PendingIntent.getActivity(
             context,
             sighting.plane.hex.hashCode(),
             Intent(Intent.ACTION_VIEW, sighting.plane.link.toUri()),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val photo = extras.photo.takeIf { sighting.leg == null || extras.logo == null }
+        val bigPhoto = photo.takeIf { sighting.leg == null }
+        val corner = if (sighting.leg == null) null else extras.logo ?: photo?.picture?.let(::thumbnail)
         val style = Notification.BigPictureStyle()
-            .bigPicture(picture ?: map.picture(sighting))
+            .bigPicture(bigPhoto?.picture ?: map.picture(sighting, extras.map, night))
             .setSummaryText(text.full)
-        // Under the photo the corner is free, but the big course would only be repeated.
-        if (picture == null) style.bigLargeIcon(null as Icon?)
+        // The big map would only be repeated in the corner.
+        if (bigPhoto == null && corner == null) style.bigLargeIcon(null as Icon?)
         val notification = Notification.Builder(context, PLANES)
-            .setSmallIcon(R.drawable.ic_plane)
-            .setColor(ORANGE)
+            .setSmallIcon(sighting.plane.shape.icon)
+            .setColor(YELLOW)
             .setContentTitle(text.title)
             .setContentText(text.short)
-            .setLargeIcon(map.icon(sighting))
+            .setLargeIcon(corner ?: map.icon(sighting, extras.map, night))
             .setStyle(style)
             .setContentIntent(open)
             .setAutoCancel(true)
             // By then it's long gone.
             .setTimeoutAfter(Duration.ofMinutes(20).toMillis())
-            .apply { if (photo != null && picture != null) addAction(credit(photo)) }
+            .apply { if (photo != null) addAction(credit(photo.photo)) }
             .build()
         manager.notify(sighting.plane.hex, PLANE_ID, notification)
     }
+
+    /** The whole photo, as Android has room for a wide one in the corner. */
+    private fun thumbnail(picture: Bitmap): Bitmap =
+        picture.scale(THUMBNAIL_WIDTH, picture.height * THUMBNAIL_WIDTH / picture.width)
 
     private fun credit(photo: Photo): Notification.Action {
         val open = photo.link?.let {
@@ -72,7 +90,7 @@ class Alerts(private val context: Context) {
     }
 
     fun watching(): Notification = Notification.Builder(context, WATCHING)
-        .setSmallIcon(R.drawable.ic_plane)
+        .setSmallIcon(R.drawable.ic_airliner)
         .setContentTitle("Watching for planes")
         .setContentIntent(
             PendingIntent.getActivity(
@@ -90,7 +108,8 @@ class Alerts(private val context: Context) {
         private const val PLANE_ID = 2
         private const val PLANES = "planes"
         private const val WATCHING = "watching"
-        private const val ORANGE = 0xFFF2591D.toInt()
+        private const val YELLOW = 0xFFFFCC00.toInt()
+        private const val THUMBNAIL_WIDTH = 340
 
         /** For trying out how alerts look on the phone and watch. */
         val EXAMPLE = Sighting(
@@ -105,9 +124,15 @@ class Alerts(private val context: Context) {
                 climbFtPerMin = 2_720,
                 speedKnots = 370.0,
                 track = 274.0,
+                category = "A3",
             ),
             from = Position(-37.81, 144.96),
-            trail = listOf(Position(-37.70, 144.86), Position(-37.75, 144.90)),
+            trail = listOf(
+                Position(-37.690, 144.875),
+                Position(-37.725, 144.880),
+                Position(-37.752, 144.878),
+                Position(-37.769, 144.862),
+            ),
             leg = Leg(
                 from = Airport("YMML", "Melbourne", Position(-37.673302, 144.843002)),
                 to = Airport("YPPH", "Perth", Position(-31.940300, 115.967003)),
