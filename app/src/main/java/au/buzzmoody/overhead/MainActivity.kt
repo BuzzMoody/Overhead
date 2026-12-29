@@ -291,11 +291,13 @@ private fun NearbyMap(nearby: Nearby?, settings: Settings) {
     )
 }
 
+private const val FURTHEST_KM = 100
+
 @Composable
 private fun Choices(settings: Settings, update: ((Settings) -> Settings) -> Unit) {
     Group("How close") {
-        Distance(0, "Low planes", "Under 10,000 ft", settings.lowKm, 2..30) { km -> update { it.copy(lowKm = km) } }
-        Distance(1, "High planes", "10,000 ft and up", settings.highKm, 5..80) { km ->
+        Distance(0, "Low planes", "Under 10,000 ft", settings.lowKm, 2..FURTHEST_KM) { km -> update { it.copy(lowKm = km) } }
+        Distance(1, "High planes", "10,000 ft and up", settings.highKm, 5..FURTHEST_KM) { km ->
             update { it.copy(highKm = km) }
         }
     }

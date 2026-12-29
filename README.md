@@ -13,7 +13,7 @@ An Android app that tells you when a plane is close enough to see, on your phone
 - **Shows every plane near you** on a map in the app.
 - **Links to the flight.** Tap an alert to open that plane on [ADS-B Exchange](https://globe.adsbexchange.com/).
 - **Lets you choose how close.** Low planes, under 10,000 ft, count within 10 km, and higher ones within 30 km. You can
-  change both.
+  change both, up to 100 km.
 - **Stays quieter at night.** Every plane counts in daylight. After sunset, only the kinds you pick do: low commercial
   planes, military aircraft and police aircraft.
 

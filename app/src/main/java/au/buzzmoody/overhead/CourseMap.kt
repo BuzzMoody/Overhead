@@ -29,7 +29,7 @@ fun offset(from: Position, to: Position): Offset {
 /** The distance for the map's outer ring, so that the plane fits inside it. */
 fun outerRingKm(distanceKm: Double): Int = RINGS_KM.firstOrNull { it >= distanceKm * 1.1 } ?: RINGS_KM.last()
 
-private val RINGS_KM = listOf(2, 4, 10, 20, 30, 40, 60, 80, 100)
+private val RINGS_KM = listOf(2, 4, 10, 20, 30, 40, 60, 80, 100, 120)
 
 val Shape.icon: Int
     get() = when (this) {
@@ -86,9 +86,12 @@ class CourseMap(private val context: Context) {
             ring(inner.toDouble())
             ring(outer.toDouble())
             you()
-            for (plane in nearby.planes) plane(plane, offset(nearby.here, plane.position), size = height / 12f)
+            // Smaller when there's more sky to fit in, as there are more of them.
+            val size = height / (12f + outer / 12f)
+            for (plane in nearby.planes) plane(plane, offset(nearby.here, plane.position), size)
             north(outer)
-            if (inner < outer) label("$inner km", inner)
+            // Only where it has room between you and the outer ring.
+            if (inner in outer * 3 / 10..outer * 17 / 20) label("$inner km", inner)
             label("$outer km", outer)
             if (map != null) credit()
         }
