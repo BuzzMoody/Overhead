@@ -48,5 +48,16 @@ Changes go through pull requests, which are squash merged. Describe each one in 
 To release, run the **Release** workflow and choose a patch, minor or major bump. It runs the checks, builds and signs
 `Overhead.apk`, tags the version and builds the release notes from those descriptions.
 
+The label on a pull request decides which heading its notes go under: `enhancement` is **What's new**, `bug` is **Fixes**
+and anything else is **Improvements**. Whatever you type as the summary goes at the top.
+
+To write the notes yourself, save them beforehand as a draft release. Its tag can be anything, such as `next`. The
+workflow copies its notes to the new release, then deletes it. `vNEXT` in them becomes the new version. The first line
+has to give the full hash of the newest commit on `main`, so that the notes can't miss a change:
+
+```
+<!-- Covers everything up to b2a635f3fee4c42811d6d2b0a6e964383242da60 -->
+```
+
 It needs two repository secrets: `KEYSTORE`, a keystore in base64 with a key called `overhead`, and
 `KEYSTORE_PASSWORD`. Keep a copy of both somewhere safe. Android only installs an update signed with the same key.
