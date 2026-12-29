@@ -6,6 +6,9 @@ An Android app that tells you when a plane is close enough to see, on your phone
 
 - **Tells you what's up there.** Each alert says what kind of plane it is, how high and fast it is, how far away it is
   and which way to look.
+- **Shows you the plane.** Alerts have a photo, with the plane's course around you in the corner. If there's no photo, the
+  course gets the big space.
+- **Says where it's going,** for most airline flights. Small planes don't have a published destination.
 - **Links to the flight.** Tap an alert to open that plane on [ADS-B Exchange](https://globe.adsbexchange.com/).
 - **Lets you choose how close.** Low planes, under 10,000 ft, count within 10 km, and higher ones within 30 km. You can
   change both.
@@ -27,14 +30,13 @@ notification settings.
 
 ## What's next
 
-- A photo of the plane, its course and its destination. Many small planes don't have a published destination.
-- More on Garmin watches, starting with the vívoactive 5.
 - Tuning the distances, repeat alerts and battery use.
 
 ## Your location
 
-Overhead sends your position, rounded to about 1 km, to [adsb.fi](https://adsb.fi), which supplies the planes. Nothing
-else leaves your phone.
+Overhead sends your position, rounded to about 1 km, to [adsb.fi](https://adsb.fi), which supplies the planes. To
+find photos and destinations, it also asks [hexdb.io](https://hexdb.io) about each plane it alerts you to, and GitHub for
+that airline's routes. Some photos load from Planespotters.net. Nothing else leaves your phone.
 
 ## Help
 

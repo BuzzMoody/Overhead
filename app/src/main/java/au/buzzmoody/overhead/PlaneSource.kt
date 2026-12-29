@@ -1,10 +1,9 @@
 package au.buzzmoody.overhead
 
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.Locale
 import kotlin.math.ceil
+import org.json.JSONException
 
 /** Somewhere to get planes from. Any service with replies in ADS-B Exchange's version 2 format is easy to add. */
 interface PlaneSource {
@@ -15,22 +14,12 @@ interface PlaneSource {
 
 /** adsb.fi's open data: free for personal use, up to one request a second, credited with a link in the app. */
 object AdsbFi : PlaneSource {
-    private const val TIMEOUT_MS = 15_000
-
     override fun planesNear(position: Position, radiusKm: Int): List<Plane> {
-        val connection = URL(address(position, radiusKm)).openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = TIMEOUT_MS
-            connection.readTimeout = TIMEOUT_MS
-            if (connection.responseCode != 200) throw IOException("adsb.fi answered ${connection.responseCode}")
-            val reply = connection.inputStream.bufferedReader().use { it.readText() }
-            return try {
-                Plane.parseAll(reply)
-            } catch (e: org.json.JSONException) {
-                throw IOException("adsb.fi's answer made no sense", e)
-            }
-        } finally {
-            connection.disconnect()
+        val reply = fetch(address(position, radiusKm)) ?: throw IOException("adsb.fi has moved")
+        return try {
+            Plane.parseAll(reply.decodeToString())
+        } catch (e: JSONException) {
+            throw IOException("adsb.fi's answer made no sense", e)
         }
     }
 

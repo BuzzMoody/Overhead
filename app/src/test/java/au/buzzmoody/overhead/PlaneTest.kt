@@ -41,10 +41,11 @@ class PlaneTest {
     }
 
     @Test
-    fun `leaves out planes that are on the ground, out of date or without a position`() {
+    fun `leaves out anything on the ground, out of date or without a position`() {
         val planes = Plane.parseAll(
             """{"ac":[{"hex":"a","lat":1,"lon":1,"alt_baro":"ground"},{"hex":"b","alt_baro":900},
-            {"hex":"c","lat":1,"lon":1,"alt_baro":900,"seen_pos":90}]}""",
+            {"hex":"c","lat":1,"lon":1,"alt_baro":900,"seen_pos":90},
+            {"hex":"d","lat":1,"lon":1,"t":"GND"},{"hex":"e","lat":1,"lon":1,"category":"C2"}]}""",
         )
         assertEquals(emptyList<Plane>(), planes)
     }

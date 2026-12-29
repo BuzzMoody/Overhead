@@ -70,4 +70,29 @@ class RulesTest {
             Spotter().pick(listOf(far, near), home, settings, midday).map { it.plane.hex },
         )
     }
+
+    @Test
+    fun `remembers where a plane has been`() {
+        val spotter = Spotter()
+        fun look(minute: Long, lat: Double) = spotter.pick(
+            listOf(plane().copy(position = Position(lat, 151.21))),
+            home,
+            settings,
+            midday + Duration.ofMinutes(minute),
+        )
+
+        assertEquals(0, look(0, -33.60).size)
+        assertEquals(0, look(1, -33.70).size)
+        assertEquals(listOf(Position(-33.60, 151.21), Position(-33.70, 151.21)), look(2, -33.80).single().trail)
+    }
+
+    @Test
+    fun `starts a new trail after a gap`() {
+        val spotter = Spotter()
+        val far = plane().copy(position = Position(-33.60, 151.21))
+        spotter.pick(listOf(far), home, settings, midday)
+        spotter.pick(emptyList(), home, settings, midday + Duration.ofMinutes(6))
+        val back = spotter.pick(listOf(plane()), home, settings, midday + Duration.ofMinutes(7))
+        assertEquals(emptyList<Position>(), back.single().trail)
+    }
 }

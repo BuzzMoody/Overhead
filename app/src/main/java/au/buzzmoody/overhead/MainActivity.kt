@@ -149,6 +149,10 @@ private fun MainScreen() {
 
             val links = LocalUriHandler.current
             TextButton(onClick = { links.openUri("https://adsb.fi") }) { Text("Flight data from adsb.fi") }
+            TextButton(onClick = { links.openUri("https://hexdb.io") }) { Text("Photos found with hexdb.io") }
+            TextButton(onClick = { links.openUri("https://github.com/vradarserver/standing-data") }) {
+                Text("Routes from Virtual Radar Server")
+            }
         }
     }
 }

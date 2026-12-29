@@ -10,6 +10,10 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 | :-- | :-- |
 | `WatchService.kt` | Runs in the background and checks for planes once a minute. Starts again after a restart or an update |
 | `PlaneSource.kt` | Gets the planes near a position, from adsb.fi |
+| `RouteBook.kt`, `Route.kt` | Looks up where a plane is going, and checks that it makes sense |
+| `Photos.kt` | Finds a plane's photo |
+| `CourseMap.kt` | Draws where a plane is, where it has been and where it's heading |
+| `Http.kt` | Fetches things from the internet |
 | `Plane.kt` | Reads the replies, and tells military, police and commercial planes apart |
 | `Rules.kt` | The settings, and which planes to alert for |
 | `Sky.kt` | Distances, directions, and whether the sun is up |
@@ -18,7 +22,7 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 | `SettingsStore.kt` | Saves the settings |
 | `MainActivity.kt` | The screen |
 
-`Plane.kt`, `Rules.kt`, `Sky.kt` and `AlertText.kt` don't use Android, so they can be tested without a phone.
+`Plane.kt`, `Rules.kt`, `Sky.kt`, `Route.kt`, `RouteBook.kt` and `AlertText.kt` don't use Android, so they can be tested without a phone.
 
 ## Where planes come from
 
@@ -28,6 +32,20 @@ the phone.
 
 Its replies have the same format as ADS-B Exchange's, so another service only needs a new `PlaneSource`. ADS-B Exchange's
 own API is US$10 for 10,000 requests a month, which is about one every four minutes.
+
+**Destinations** come from [Virtual Radar Server's standing data](https://github.com/vradarserver/standing-data), which is
+in the public domain (CC0). It lists the airports for each airline callsign, in one small file per airline. Planes don't
+send where they're going, and the lists can be out of date, so a destination is only shown if the plane is roughly on the
+way there. Small planes aren't listed.
+
+**Photos** are found with [hexdb.io](https://hexdb.io), which is free without a key for a project only you use. An app that
+other people can use needs a paid plan. Some photos are from Planespotters.net. Show them as they are, credit the
+photographer, link to the photo's page and never save them.
+
+An alert waits up to 8 seconds for both, then goes without whatever is missing.
+
+**The course** is drawn from the positions seen in the last 15 minutes. The app looks 30 km further than it alerts, so that
+there's usually some to show.
 
 How planes are told apart, in this order:
 

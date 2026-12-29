@@ -22,6 +22,7 @@ fun Sighting.toText(): AlertText {
         else -> ""
     }.takeIf { plane.type != null }.orEmpty()
 
+    val destination = leg?.let { " to ${it.to.place}" }.orEmpty()
     val altitude = plane.altitudeFt?.let { String.format(Locale.ENGLISH, "%,d ft", it) }
     val speed = plane.speedKnots?.let { "${(it * KM_PER_NAUTICAL_MILE).roundToInt()} km/h" }
     val distance = if (distanceKm < 1) "under 1 km" else "${distanceKm.roundToInt()} km"
@@ -43,9 +44,10 @@ fun Sighting.toText(): AlertText {
     // Small planes use their registration as their callsign, often without the start: VH-EXV is EXV.
     val callsign = plane.callsign?.takeUnless { plane.registration?.replace("-", "")?.endsWith(it) == true }
     val identity = listOfNotNull(callsign, plane.registration, plane.owner).joinToString(" · ")
-    val full = listOf(short, look, movement, identity).filter(String::isNotEmpty).joinToString("\n")
+    val route = leg?.let { "From ${it.from.place}" }.orEmpty()
+    val full = listOf(short, look, movement, route, identity).filter(String::isNotEmpty).joinToString("\n")
 
-    return AlertText(label + name, short, full)
+    return AlertText(label + name + destination, short, full)
 }
 
 /** The plane's page on ADS-B Exchange. */
