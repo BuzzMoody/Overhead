@@ -4,14 +4,17 @@ An Android app that tells you when a plane is close enough to see, on your phone
 
 ## What it does
 
-- **Tells you what's up there.** Each alert says what kind of plane it is, how high and fast it is, how far away it is
-  and which way to look.
-- **Shows you the plane.** Alerts have a photo, with the plane's course around you in the corner. If there's no photo, the
-  course gets the big space.
-- **Says where it's going,** for most airline flights. Small planes don't have a published destination.
+- **Tells you where to look.** Each alert starts with the direction, how far up and how far away, then says what kind of
+  plane it is, how high and how fast.
+- **Shows it on a map.** You're in the middle, with the plane, where it has been and where it's heading around you. The map
+  is dark after sunset.
+- **Has streets or satellite pictures** behind the planes, whichever you choose.
+- **Says where it's going,** for most airline flights, with the airline's logo. Small planes don't have a published
+  destination, so their alerts have a photo instead, with the map in the corner.
+- **Shows every plane near you** on a map in the app.
 - **Links to the flight.** Tap an alert to open that plane on [ADS-B Exchange](https://globe.adsbexchange.com/).
 - **Lets you choose how close.** Low planes, under 10,000 ft, count within 10 km, and higher ones within 30 km. You can
-  change both.
+  change both, up to 100 km.
 - **Stays quieter at night.** Every plane counts in daylight. After sunset, only the kinds you pick do: low commercial
   planes, military aircraft and police aircraft.
 
@@ -36,7 +39,9 @@ notification settings.
 
 Overhead sends your position, rounded to about 1 km, to [adsb.fi](https://adsb.fi), which supplies the planes. To
 find photos and destinations, it also asks [hexdb.io](https://hexdb.io) about each plane it alerts you to, and GitHub for
-that airline's routes. Some photos load from Planespotters.net. Nothing else leaves your phone.
+that airline's routes and logo. Some photos load from Planespotters.net. Maps come from
+[OpenFreeMap](https://openfreemap.org), and satellite pictures from [EOX](https://cloudless.eox.at). They can tell roughly
+which area you're in from the parts of the map that are fetched. Nothing else leaves your phone.
 
 ## Help
 
@@ -44,4 +49,5 @@ that airline's routes. Some photos load from Planespotters.net. Nothing else lea
 [suggest a feature](https://github.com/BuzzMoody/Overhead/issues/new?template=suggestion.yml).
 [Contributing](CONTRIBUTING.md) covers changing the code, and [Security](SECURITY.md) covers security problems.
 
-Overhead is under the [MIT licence](LICENSE).
+Overhead is under the [MIT licence](LICENSE). Its typefaces, B612 and Google Sans Flex, are under the
+[SIL Open Font License](app/src/main/assets/licences).

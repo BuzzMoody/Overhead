@@ -12,7 +12,10 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 | `PlaneSource.kt` | Gets the planes near a position, from adsb.fi |
 | `RouteBook.kt`, `Route.kt` | Looks up where a plane is going, and checks that it makes sense |
 | `Photos.kt` | Finds a plane's photo |
-| `CourseMap.kt` | Draws where a plane is, where it has been and where it's heading |
+| `CourseMap.kt` | Draws where planes are, where one has been and where it's heading |
+| `Maps.kt` | Draws the map that goes behind them: streets or satellite |
+| `Logos.kt` | Gets an airline's logo |
+| `SavedFiles.kt` | Keeps logos and routes on the phone for a while |
 | `Http.kt` | Fetches things from the internet |
 | `Plane.kt` | Reads the replies, and tells military, police and commercial planes apart |
 | `Rules.kt` | The settings, and which planes to alert for |
@@ -21,6 +24,7 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 | `Alerts.kt` | Notifications |
 | `SettingsStore.kt` | Saves the settings |
 | `MainActivity.kt` | The screen |
+| `Theme.kt` | Colours and type |
 
 `Plane.kt`, `Rules.kt`, `Sky.kt`, `Route.kt`, `RouteBook.kt` and `AlertText.kt` don't use Android, so they can be tested without a phone.
 
@@ -42,7 +46,25 @@ way there. Small planes aren't listed.
 other people can use needs a paid plan. Some photos are from Planespotters.net. Show them as they are, credit the
 photographer, link to the photo's page and never save them.
 
-An alert waits up to 8 seconds for both, then goes without whatever is missing.
+**Maps** are drawn on the phone by [MapLibre](https://maplibre.org), so streets and names are as sharp as the screen. It
+only fetches what's in the picture, and keeps it for as long as the source says. Neither source needs a key:
+
+- **Streets** are OpenStreetMap's shapes from [OpenFreeMap](https://openfreemap.org). Its [terms](https://openfreemap.org/tos/)
+  ask for a credit and don't allow collecting maps in bulk.
+- **Satellite** is [EOxCloudless](https://cloudless.eox.at), put together from Sentinel-2 pictures. It's only free if you
+  don't make money from it ([CC BY-NC-SA 4.0](https://cloudless.eox.at/license-non-commercial)). A pixel is about 10 m, so
+  it's soft when the distances are only a few kilometres. `satellite.json` puts OpenFreeMap's names on top.
+
+The credits have to stay on each map. Without a connection, the course is drawn on plain yellow, or black after sunset.
+
+MapLibre is most of the app's size. To keep that down, it's only included for 64-bit ARM phones, so maps don't work on
+an emulator without adding `x86_64` to `abiFilters`.
+
+**Logos** come from a [public collection](https://github.com/Jxck-S/airline-logos), by the first three letters of the
+callsign. They belong to the airlines, so don't add them to this repository.
+
+An alert waits up to 6 seconds for the destination, map and logo, and up to 6 more if it needs a photo, then goes without
+whatever is missing.
 
 **The course** is drawn from the positions seen in the last 15 minutes. The app looks 30 km further than it alerts, so that
 there's usually some to show.
@@ -52,6 +74,23 @@ How planes are told apart, in this order:
 - **Police:** a callsign like `POL30`, or an owner with "police" in its name.
 - **Military:** marked as military in the data.
 - **Commercial:** a callsign like an airline's, with three letters and then a number.
+
+## How it looks
+
+Yellow and ink, like the signs at an airport, with planes as the shapes you'd see from below.
+
+- **Yellow** (`#FFCC00`) means Overhead is watching, or marks a plane. Don't use it for anything else in light mode. In
+  dark mode it's also the colour of buttons and switches.
+- **Ink** (`#161616`) is for writing and buttons. Everything else is a plain grey.
+- **B612**, made for Airbus cockpit screens, is for titles and figures. **Google Sans Flex** is for the rest.
+- **Shapes:** airliner, light plane, helicopter and military. They point north, and turn to face the way they're flying.
+- **Maps** have you in the middle and north at the top. A solid line is where a plane has been and dots are where it's
+  heading.
+- **Alerts:** if there's a destination, the map is the big picture and the airline's logo is in the corner, or the photo if
+  there's no logo. If there isn't, the photo is the big picture and the map is in the corner. Android only shows the first
+  two lines of the words, so where to look comes first, then height and speed. Before it's opened out there's only room
+  for one short line, such as "SW, 20° up, 12 km. 14,325 ft".
+- **Screens** use Material 3 components, with two columns when there's room, such as on an open Fold.
 
 ## Build it
 

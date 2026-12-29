@@ -23,16 +23,14 @@ fun Sighting.toText(): AlertText {
     }.takeIf { plane.type != null }.orEmpty()
 
     val destination = leg?.let { " to ${it.to.place}" }.orEmpty()
+    val away = if (distanceKm < 1) "under 1 km" else "${distanceKm.roundToInt()} km"
+    val up = plane.altitudeFt?.let {
+        " ${Math.toDegrees(atan2(it * METRES_PER_FOOT, distanceKm * 1000)).roundToInt()}° up,"
+    }.orEmpty()
+    val look = "Look ${compass(bearing)},$up $away away"
+
     val altitude = plane.altitudeFt?.let { String.format(Locale.ENGLISH, "%,d ft", it) }
     val speed = plane.speedKnots?.let { "${(it * KM_PER_NAUTICAL_MILE).roundToInt()} km/h" }
-    val distance = if (distanceKm < 1) "under 1 km" else "${distanceKm.roundToInt()} km"
-    val short = listOfNotNull(altitude, speed, "$distance ${compass(bearing)}").joinToString(" · ")
-
-    val look = plane.altitudeFt?.let {
-        val angle = Math.toDegrees(atan2(it * METRES_PER_FOOT, distanceKm * 1000)).roundToInt()
-        "Look ${compass(bearing)}, about $angle° up"
-    } ?: "Look ${compass(bearing)}"
-    val heading = plane.track?.let { "heading ${compass(it)}" }
     val climb = plane.climbFtPerMin?.let {
         when {
             it > 300 -> "climbing"
@@ -40,15 +38,23 @@ fun Sighting.toText(): AlertText {
             else -> null
         }
     }
-    val movement = listOfNotNull(climb, heading).joinToString(", ").replaceFirstChar(Char::uppercase)
+    val height = listOfNotNull(altitude, climb).joinToString(" and ").ifEmpty { null }
+    val movement = sentence(height, speed)
+    val course = sentence(leg?.let { "from ${it.from.place}" }, plane.track?.let { "heading ${compass(it)}" })
     // Small planes use their registration as their callsign, often without the start: VH-EXV is EXV.
     val callsign = plane.callsign?.takeUnless { plane.registration?.replace("-", "")?.endsWith(it) == true }
-    val identity = listOfNotNull(callsign, plane.registration, plane.owner).joinToString(" · ")
-    val route = leg?.let { "From ${it.from.place}" }.orEmpty()
-    val full = listOf(short, look, movement, route, identity).filter(String::isNotEmpty).joinToString("\n")
+    val identity = sentence(callsign, plane.registration, plane.owner)
+    // Android only shows the first two lines of these, and the watch can show more.
+    val full = listOf(look, movement, course, identity).filter(String::isNotEmpty).joinToString("\n")
+    // An alert that isn't opened out has one short line, so this is only what fits: "SW" instead of "south-west".
+    val direction = compass(bearing).split("-").let { if (it.size > 1) it.joinToString("") { word -> word.take(1) }.uppercase() else it[0] }
+    val short = listOfNotNull(sentence("$direction,$up $away"), altitude).joinToString(". ")
 
     return AlertText(label + name + destination, short, full)
 }
+
+private fun sentence(vararg parts: String?) =
+    parts.filterNotNull().joinToString(", ").replaceFirstChar(Char::uppercase)
 
 /** The plane's page on ADS-B Exchange. */
 val Plane.link get() = "https://globe.adsbexchange.com/?icao=$hex"

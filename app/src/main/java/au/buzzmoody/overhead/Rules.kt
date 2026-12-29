@@ -3,6 +3,9 @@ package au.buzzmoody.overhead
 import java.time.Duration
 import java.time.Instant
 
+/** What to draw behind the planes. */
+enum class MapKind { STREETS, SATELLITE }
+
 data class Settings(
     val on: Boolean = false,
     val lowKm: Int = 10,
@@ -10,7 +13,10 @@ data class Settings(
     val nightLowCommercial: Boolean = true,
     val nightMilitary: Boolean = true,
     val nightPolice: Boolean = true,
+    val map: MapKind = MapKind.STREETS,
 ) {
+    val furthestKm get() = maxOf(lowKm, highKm)
+
     val alertsAtNight get() = nightLowCommercial || nightMilitary || nightPolice
 
     fun allows(plane: Plane, distanceKm: Double, daytime: Boolean): Boolean {
@@ -23,6 +29,9 @@ data class Settings(
         }
     }
 }
+
+/** The planes that are close enough to alert for, whether or not they did. */
+data class Nearby(val here: Position, val planes: List<Plane>)
 
 data class Sighting(
     val plane: Plane,

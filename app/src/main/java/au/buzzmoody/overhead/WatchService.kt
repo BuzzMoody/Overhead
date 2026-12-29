@@ -46,6 +46,8 @@ class WatchService : LifecycleService() {
     private val spotter = Spotter()
     private val source: PlaneSource = AdsbFi
     private val routes by lazy { RouteBook(File(cacheDir, "routes")) }
+    private val maps by lazy { Maps(this) }
+    private val logos by lazy { Logos(this) }
     private var watching: Job? = null
 
     // The phone would otherwise sleep between checks once its screen has been off for a while.
@@ -75,6 +77,7 @@ class WatchService : LifecycleService() {
     override fun onDestroy() {
         if (wakeLock.isHeld) wakeLock.release()
         status.value = null
+        nearby.value = null
         super.onDestroy()
     }
 
@@ -103,29 +106,35 @@ class WatchService : LifecycleService() {
         }
         if (!settings.alertsAtNight && !isDaytime(Instant.now(), here)) {
             status.value = "Waiting for sunrise"
+            nearby.value = null
             return NIGHT_WAIT
         }
 
-        val radius = maxOf(settings.lowKm, settings.highKm)
+        val radius = settings.furthestKm
         // Looks further than it alerts, so that it has seen where a plane came from.
         val planes = withContext(Dispatchers.IO) { source.planesNear(here, radius + LOOK_FURTHER_KM) }
         for (sighting in spotter.pick(planes, here, settings, Instant.now())) lifecycleScope.launch { alert(sighting) }
-        val count = planes.count { distanceKm(here, it.position) <= radius }
+        val close = planes.filter { distanceKm(here, it.position) <= radius }
+        val count = close.size
+        nearby.value = Nearby(here, close)
         status.value = "Checked at ${time()}: ${if (count == 1) "1 plane" else "$count planes"} within $radius km"
         return CHECK_EVERY
     }
 
     /** Finds out more about a plane, but not for so long that it has gone by the time you look up. */
     private suspend fun alert(sighting: Sighting) = coroutineScope {
-        val leg = async { quickly { routes.legFor(sighting.plane) } }
-        val photo = async {
-            quickly {
-                Photos.of(sighting.plane)?.let { photo ->
-                    fetch(photo.address, LARGEST_PHOTO)?.let(::decodePhoto)?.let { photo to it }
-                }
-            }
-        }
-        alerts.show(sighting.copy(leg = leg.await()), photo.await()?.first, photo.await()?.second)
+        val map = async { quickly { maps.behind(sighting, store.settings.value.map) } }
+        val logo = async { quickly { logos.of(sighting.plane) } }
+        val leg = quickly { routes.legFor(sighting.plane) }
+        // Photos are big, so only get one that will be shown.
+        val photo = if (leg == null || logo.await() == null) quickly { photoOf(sighting.plane) } else null
+        alerts.show(sighting.copy(leg = leg), Extras(photo, map.await(), logo.await()))
+    }
+
+    private fun photoOf(plane: Plane): LoadedPhoto? {
+        val photo = Photos.of(plane) ?: return null
+        val picture = fetch(photo.address, LARGEST_PHOTO)?.let(::decodePhoto) ?: return null
+        return LoadedPhoto(photo, picture)
     }
 
     /** Runs something that blocks, and goes on without it if it fails or takes too long. */
@@ -179,13 +188,18 @@ class WatchService : LifecycleService() {
         private val USABLE_FOR = 30.minutes
         private const val LOOK_FURTHER_KM = 30
         private const val LARGEST_PHOTO = 5_000_000
-        private val FIND_TIMEOUT = 8.seconds
+        private val FIND_TIMEOUT = 6.seconds
         private val LOCATE_TIMEOUT = 20.seconds
 
         private val status = MutableStateFlow<String?>(null)
 
         /** What the service last did, for the screen. Null when it isn't running. */
         val currentStatus: StateFlow<String?> = status
+
+        private val nearby = MutableStateFlow<Nearby?>(null)
+
+        /** The planes near you at the last check. Null when it isn't looking. */
+        val currentNearby: StateFlow<Nearby?> = nearby
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, WatchService::class.java))

@@ -8,7 +8,8 @@ import java.time.Duration
  * Looks up routes in Virtual Radar Server's standing data, which anyone may use. It's a small file for each airline and
  * area, so the ones needed are kept on the phone and fetched again once a week.
  */
-class RouteBook(private val folder: File, private val get: (String) -> ByteArray? = { fetch(it) }) {
+class RouteBook(folder: File, get: (String) -> ByteArray? = { fetch(it) }) {
+    private val files = SavedFiles(folder, KEEP_FOR, get)
 
     /** Blocks, so call it off the main thread. */
     @Throws(IOException::class)
@@ -35,22 +36,8 @@ class RouteBook(private val folder: File, private val get: (String) -> ByteArray
         return Airport(code, place, Position(lat, lon))
     }
 
-    @Synchronized
-    private fun file(path: String): String {
-        val saved = File(folder, path.replace('/', '_'))
-        val age = Duration.ofMillis(System.currentTimeMillis() - saved.lastModified())
-        if (saved.exists() && age < KEEP_FOR) return saved.readText()
-        val bytes = try {
-            // An empty file remembers that there isn't one, so it isn't asked for again each time.
-            get("$SOURCE/$path") ?: ByteArray(0)
-        } catch (e: IOException) {
-            if (saved.exists()) return saved.readText()
-            throw e
-        }
-        folder.mkdirs()
-        saved.writeBytes(bytes)
-        return bytes.decodeToString()
-    }
+    private fun file(path: String): String =
+        files.read("$SOURCE/$path", path.replace('/', '_'))?.decodeToString().orEmpty()
 
     private companion object {
         const val SOURCE = "https://raw.githubusercontent.com/vradarserver/standing-data/main"

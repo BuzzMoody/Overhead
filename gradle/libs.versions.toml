@@ -11,6 +11,7 @@ junit = { module = "junit:junit", version = "4.13.2" }
 kotlin-gradle = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version = "2.11.1" }
 lifecycle-service = { module = "androidx.lifecycle:lifecycle-service", version = "2.11.1" }
+maplibre = { module = "org.maplibre.gl:android-sdk", version = "13.8.1" }
 material3 = { module = "androidx.compose.material3:material3" }
 
 [plugins]

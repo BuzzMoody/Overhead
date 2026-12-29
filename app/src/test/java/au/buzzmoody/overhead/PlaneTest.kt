@@ -67,6 +67,26 @@ class PlaneTest {
     }
 
     @Test
+    fun `picks a shape for each plane`() {
+        val plane = Plane("a", Position(0.0, 0.0))
+        assertEquals(Shape.AIRLINER, plane.copy(callsign = "QFA771").shape)
+        assertEquals(Shape.AIRLINER, plane.copy(callsign = "QFA771", category = "A3").shape)
+        assertEquals(Shape.LIGHT_PLANE, plane.copy(callsign = "EXV", category = "A1").shape)
+        assertEquals(Shape.LIGHT_PLANE, plane.shape)
+        assertEquals(Shape.HELICOPTER, plane.copy(callsign = "POL30", category = "A7").shape)
+        assertEquals(Shape.HELICOPTER, plane.copy(military = true, category = "A7").shape)
+        assertEquals(Shape.MILITARY, plane.copy(military = true, category = "A5").shape)
+    }
+
+    @Test
+    fun `knows which airline it's flying for`() {
+        val plane = Plane("a", Position(0.0, 0.0))
+        assertEquals("QFA", plane.copy(callsign = "QFA771").airline)
+        assertNull(plane.copy(callsign = "EXV").airline)
+        assertNull(plane.copy(callsign = "RAF123", military = true).airline)
+    }
+
+    @Test
     fun `tidies names`() {
         assertEquals("Goonoo Goonoo Pastoral", tidyName("GOONOO GOONOO PASTORAL PTY LTD"))
         assertEquals("Pel-air Aviation (NSW Ambulance)", tidyName("PEL-AIR AVIATION PTY LTD (NSW AMBULANCE)"))
