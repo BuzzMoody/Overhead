@@ -52,6 +52,7 @@ class CourseMap(private val context: Context) {
         val bitmap = createBitmap(PICTURE_WIDTH, PICTURE_HEIGHT)
         val ringKm = outerRingKm(sighting.distanceKm)
         Drawing(bitmap, ringKm, map, night).apply {
+            credit()
             ring(ringKm / 2.0)
             ring(ringKm.toDouble())
             look(sighting.bearing)
@@ -60,7 +61,6 @@ class CourseMap(private val context: Context) {
             plane(sighting.plane, offset(sighting.from, sighting.plane.position), size = height / 5f)
             north(ringKm)
             label("$ringKm km", ringKm)
-            credit()
         }
         return bitmap
     }
@@ -84,6 +84,7 @@ class CourseMap(private val context: Context) {
         val outer = settings.furthestKm
         val inner = minOf(settings.lowKm, settings.highKm)
         Drawing(bitmap, outer, map, night).apply {
+            credit()
             ring(inner.toDouble())
             ring(outer.toDouble())
             you()
@@ -94,7 +95,6 @@ class CourseMap(private val context: Context) {
             // Only where it has room between you and the outer ring.
             if (inner in outer * 3 / 10..outer * 17 / 20) label("$inner km", inner)
             label("$outer km", outer)
-            credit()
         }
         return bitmap
     }
@@ -202,30 +202,30 @@ class CourseMap(private val context: Context) {
 
         fun label(text: String, ringKm: Int) = write(text, width / 2, height / 2 + ringKm * scale - textSize * 0.5f)
 
-        /** The maps are free to use as long as they say where they're from. */
+        /** The maps are free to use as long as they say where they're from. Drawn first, so that it can't hide a plane. */
         fun credit() {
             val lines = when (map?.kind ?: return) {
                 MapKind.STREETS -> STREETS_CREDIT
                 MapKind.SATELLITE -> SATELLITE_CREDIT
             }
-            lines.asReversed().forEachIndexed { i, line ->
-                write(line, width - 24, height - 18 - i * 24, 18f, Paint.Align.RIGHT)
+            val writing = fill(front).apply {
+                typeface = lettering
+                textSize = 18f
+                textAlign = Paint.Align.RIGHT
             }
+            val top = height - 18 - lines.size * 24
+            // Keeps the map's own names from showing through.
+            canvas.drawRect(width - 36 - lines.maxOf(writing::measureText), top, width, height, fill(paper).apply { alpha = 200 })
+            lines.forEachIndexed { i, line -> canvas.drawText(line, width - 24, top + 20 + i * 24, writing) }
         }
 
         private val textSize get() = height / 18
 
-        private fun write(
-            text: String,
-            x: Float,
-            y: Float,
-            size: Float = textSize,
-            align: Paint.Align = Paint.Align.CENTER,
-        ) {
-            for (paint in listOf(line(paper, size / 4), fill(front))) {
+        private fun write(text: String, x: Float, y: Float) {
+            for (paint in listOf(line(paper, textSize / 4), fill(front))) {
                 paint.typeface = lettering
-                paint.textSize = size
-                paint.textAlign = align
+                paint.textSize = textSize
+                paint.textAlign = Paint.Align.CENTER
                 canvas.drawText(text, x, y, paint)
             }
         }
@@ -241,7 +241,8 @@ class CourseMap(private val context: Context) {
         private val STREETS_CREDIT = listOf("OpenFreeMap © OpenMapTiles", "Data from OpenStreetMap")
         private val SATELLITE_CREDIT = listOf(
             "EOxCloudless by EOX IT Services GmbH",
-            "(Contains modified Copernicus Sentinel data 2025)",
+            "Contains modified Copernicus",
+            "Sentinel data 2025",
         ) + STREETS_CREDIT
 
         /** How far apart things are on a drawing of this height, when its outer ring is this far away. */
