@@ -8,6 +8,7 @@ An Android app that tells you when a plane is close enough to see, on your phone
   plane it is, how high and how fast.
 - **Shows it on a map.** You're in the middle, with the plane, where it has been and where it's heading around you. The map
   is dark after sunset.
+- **Has streets or satellite pictures** behind the planes, whichever you choose.
 - **Says where it's going,** for most airline flights, with the airline's logo. Small planes don't have a published
   destination, so their alerts have a photo instead, with the map in the corner.
 - **Shows every plane near you** on a map in the app.
@@ -39,8 +40,8 @@ notification settings.
 Overhead sends your position, rounded to about 1 km, to [adsb.fi](https://adsb.fi), which supplies the planes. To
 find photos and destinations, it also asks [hexdb.io](https://hexdb.io) about each plane it alerts you to, and GitHub for
 that airline's routes and logo. Some photos load from Planespotters.net. Maps come from
-[OpenStreetMap](https://www.openstreetmap.org/copyright), which can tell roughly which area you're in from the parts of the
-map that are fetched. Nothing else leaves your phone.
+[OpenFreeMap](https://openfreemap.org), and satellite pictures from [EOX](https://cloudless.eox.at). They can tell roughly
+which area you're in from the parts of the map that are fetched. Nothing else leaves your phone.
 
 ## Help
 

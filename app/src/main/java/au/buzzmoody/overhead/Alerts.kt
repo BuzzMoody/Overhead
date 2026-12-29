@@ -14,7 +14,7 @@ import java.time.Duration
 import java.time.Instant
 
 /** What an alert can go without: a photo, the map behind the course and the airline's logo. */
-class Extras(val photo: LoadedPhoto? = null, val map: Bitmap? = null, val logo: Bitmap? = null)
+class Extras(val photo: LoadedPhoto? = null, val map: Background? = null, val logo: Bitmap? = null)
 
 class LoadedPhoto(val photo: Photo, val picture: Bitmap)
 

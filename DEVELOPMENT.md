@@ -13,9 +13,9 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 | `RouteBook.kt`, `Route.kt` | Looks up where a plane is going, and checks that it makes sense |
 | `Photos.kt` | Finds a plane's photo |
 | `CourseMap.kt` | Draws where planes are, where one has been and where it's heading |
-| `MapTiles.kt` | Gets the map that goes behind them, from OpenStreetMap |
+| `Maps.kt` | Draws the map that goes behind them: streets or satellite |
 | `Logos.kt` | Gets an airline's logo |
-| `SavedFiles.kt` | Keeps maps, logos and routes on the phone for a while |
+| `SavedFiles.kt` | Keeps logos and routes on the phone for a while |
 | `Http.kt` | Fetches things from the internet |
 | `Plane.kt` | Reads the replies, and tells military, police and commercial planes apart |
 | `Rules.kt` | The settings, and which planes to alert for |
@@ -46,10 +46,19 @@ way there. Small planes aren't listed.
 other people can use needs a paid plan. Some photos are from Planespotters.net. Show them as they are, credit the
 photographer, link to the photo's page and never save them.
 
-**Maps** are [OpenStreetMap](https://www.openstreetmap.org/copyright)'s own tiles. Its
-[rules](https://operations.osmfoundation.org/policies/tiles/) are to say which app is asking, credit it on the map, keep
-tiles for a week and never fetch more than is being shown. Without a connection, the course is drawn on plain yellow, or
-black after sunset.
+**Maps** are drawn on the phone by [MapLibre](https://maplibre.org), so streets and names are as sharp as the screen. It
+only fetches what's in the picture, and keeps it for as long as the source says. Neither source needs a key:
+
+- **Streets** are OpenStreetMap's shapes from [OpenFreeMap](https://openfreemap.org). Its [terms](https://openfreemap.org/tos/)
+  ask for a credit and don't allow collecting maps in bulk.
+- **Satellite** is [EOxCloudless](https://cloudless.eox.at), put together from Sentinel-2 pictures. It's only free if you
+  don't make money from it ([CC BY-NC-SA 4.0](https://cloudless.eox.at/license-non-commercial)). A pixel is about 10 m, so
+  it's soft when the distances are only a few kilometres. `satellite.json` puts OpenFreeMap's names on top.
+
+The credits have to stay on each map. Without a connection, the course is drawn on plain yellow, or black after sunset.
+
+MapLibre is most of the app's size. To keep that down, it's only included for 64-bit ARM phones, so maps don't work on
+an emulator without adding `x86_64` to `abiFilters`.
 
 **Logos** come from a [public collection](https://github.com/Jxck-S/airline-logos), by the first three letters of the
 callsign. They belong to the airlines, so don't add them to this repository.

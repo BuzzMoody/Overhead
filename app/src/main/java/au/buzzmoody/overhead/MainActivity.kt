@@ -3,7 +3,6 @@ package au.buzzmoody.overhead
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -34,6 +33,9 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -142,7 +144,7 @@ private fun MainScreen() {
     }
     val example = @Composable {
         Button(
-            onClick = { scope.launch { sendExample(context.applicationContext) } },
+            onClick = { scope.launch { sendExample(context.applicationContext, settings.map) } },
             enabled = access.notifications,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         ) { Text("Send an example alert", style = MaterialTheme.typography.bodyLarge) }
@@ -179,7 +181,7 @@ private fun MainScreen() {
 /** Such as when the Fold is open. */
 private val TWO_COLUMNS = 600.dp
 
-private suspend fun sendExample(context: Context) {
+private suspend fun sendExample(context: Context, kind: MapKind) {
     val extras = withContext(Dispatchers.IO) {
         fun <T> ifOnline(get: () -> T): T? = try {
             get()
@@ -188,7 +190,7 @@ private suspend fun sendExample(context: Context) {
             null
         }
         Extras(
-            map = ifOnline { MapTiles(context).behind(Alerts.EXAMPLE) },
+            map = ifOnline { Maps(context).behind(Alerts.EXAMPLE, kind) },
             logo = ifOnline { Logos(context).of(Alerts.EXAMPLE.plane) },
         )
     }
@@ -261,15 +263,15 @@ private fun NearbyMap(nearby: Nearby?, settings: Settings) {
     val context = LocalContext.current
     val night = isSystemInDarkTheme()
     val outer = settings.furthestKm
-    var map by remember { mutableStateOf<Pair<Int, Bitmap>?>(null) }
-    LaunchedEffect(nearby.here, outer) {
+    var map by remember { mutableStateOf<Pair<Int, Background>?>(null) }
+    LaunchedEffect(nearby.here, outer, settings.map) {
         // Wait for the slider to stop.
         delay(300.milliseconds)
         val size = CourseMap.NEARBY_SIZE
         val scale = CourseMap.pixelsPerKm(size, outer)
         map = withContext(Dispatchers.IO) {
             try {
-                outer to MapTiles(context).around(nearby.here, size, size, scale)
+                outer to Maps(context).around(nearby.here, size, size, scale, settings.map)
             } catch (e: IOException) {
                 Log.w("Overhead", "Couldn't get the map", e)
                 null
@@ -292,9 +294,21 @@ private fun NearbyMap(nearby: Nearby?, settings: Settings) {
 }
 
 private const val FURTHEST_KM = 100
+private val MAPS = listOf(MapKind.STREETS to "Streets", MapKind.SATELLITE to "Satellite")
 
 @Composable
 private fun Choices(settings: Settings, update: ((Settings) -> Settings) -> Unit) {
+    Group("Map") {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            MAPS.forEachIndexed { i, (kind, label) ->
+                SegmentedButton(
+                    selected = settings.map == kind,
+                    onClick = { update { it.copy(map = kind) } },
+                    shape = SegmentedButtonDefaults.itemShape(i, MAPS.size),
+                ) { Text(label) }
+            }
+        }
+    }
     Group("How close") {
         Distance(0, "Low planes", "Under 10,000 ft", settings.lowKm, 2..FURTHEST_KM) { km -> update { it.copy(lowKm = km) } }
         Distance(1, "High planes", "10,000 ft and up", settings.highKm, 5..FURTHEST_KM) { km ->
@@ -328,7 +342,10 @@ private fun Sources() {
 
 private val SOURCES = listOf(
     Triple("Planes", "adsb.fi", "https://adsb.fi"),
-    Triple("Maps", "© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"),
+    Triple("Streets", "OpenFreeMap", "https://openfreemap.org"),
+    Triple("Map shapes", "© OpenMapTiles", "https://www.openmaptiles.org"),
+    Triple("Map data", "© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"),
+    Triple("Satellite", "EOxCloudless by EOX", "https://cloudless.eox.at"),
     Triple("Photos", "hexdb.io", "https://hexdb.io"),
     Triple("Routes", "Virtual Radar Server", "https://github.com/vradarserver/standing-data"),
     Triple("Airline logos", "Jxck-S on GitHub", "https://github.com/Jxck-S/airline-logos"),

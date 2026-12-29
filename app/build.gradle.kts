@@ -39,12 +39,18 @@ android {
         }
     }
 
+    // The map library is large, so it's only included for the processors in today's phones, and compressed.
+    defaultConfig.ndk.abiFilters += "arm64-v8a"
+    packaging.jniLibs.useLegacyPackaging = true
+
     buildFeatures { compose = true }
 
     lint {
         warningsAsErrors = true
         // Dependabot looks after versions.
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
+        // MapLibre brings a check for its own logger, and only phones are supported.
+        disable += setOf("LogNotTimber", "ChromeOsAbiSupport")
     }
 }
 
@@ -57,6 +63,7 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.service)
     implementation(libs.coroutines)
+    implementation(libs.maplibre)
     testImplementation(libs.junit)
     testImplementation(libs.json)
 }

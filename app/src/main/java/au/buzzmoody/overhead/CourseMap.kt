@@ -41,13 +41,14 @@ val Shape.icon: Int
 
 /**
  * Draws planes around you, with you in the middle and north at the top. The map behind them is optional, for when there's
- * no connection: without one, it's plain yellow by day and black at night.
+ * no connection: without one, it's plain yellow by day and black at night. Satellite pictures are dark, so they get the
+ * same colours by day as at night.
  */
 class CourseMap(private val context: Context) {
     private val lettering: Typeface = context.resources.getFont(R.font.b612_bold)
 
     /** The plane's course, to fill the big space in an alert. */
-    fun picture(sighting: Sighting, map: Bitmap?, night: Boolean): Bitmap {
+    fun picture(sighting: Sighting, map: Background?, night: Boolean): Bitmap {
         val bitmap = createBitmap(PICTURE_WIDTH, PICTURE_HEIGHT)
         val ringKm = outerRingKm(sighting.distanceKm)
         Drawing(bitmap, ringKm, map, night).apply {
@@ -59,13 +60,13 @@ class CourseMap(private val context: Context) {
             plane(sighting.plane, offset(sighting.from, sighting.plane.position), size = height / 5f)
             north(ringKm)
             label("$ringKm km", ringKm)
-            if (map != null) credit()
+            credit()
         }
         return bitmap
     }
 
     /** Small enough for the corner of an alert, so without any writing. */
-    fun icon(sighting: Sighting, map: Bitmap?, night: Boolean): Bitmap {
+    fun icon(sighting: Sighting, map: Background?, night: Boolean): Bitmap {
         val bitmap = createBitmap(ICON_SIZE, ICON_SIZE)
         val ringKm = outerRingKm(sighting.distanceKm)
         Drawing(bitmap, ringKm, map, night).apply {
@@ -78,7 +79,7 @@ class CourseMap(private val context: Context) {
     }
 
     /** Every plane near you, for the app's screen. */
-    fun nearby(nearby: Nearby, settings: Settings, map: Bitmap?, night: Boolean): Bitmap {
+    fun nearby(nearby: Nearby, settings: Settings, map: Background?, night: Boolean): Bitmap {
         val bitmap = createBitmap(NEARBY_SIZE, NEARBY_SIZE)
         val outer = settings.furthestKm
         val inner = minOf(settings.lowKm, settings.highKm)
@@ -93,32 +94,36 @@ class CourseMap(private val context: Context) {
             // Only where it has room between you and the outer ring.
             if (inner in outer * 3 / 10..outer * 17 / 20) label("$inner km", inner)
             label("$outer km", outer)
-            if (map != null) credit()
+            credit()
         }
         return bitmap
     }
 
-    private inner class Drawing(bitmap: Bitmap, ringKm: Int, map: Bitmap?, night: Boolean) {
+    private inner class Drawing(bitmap: Bitmap, ringKm: Int, private val map: Background?, night: Boolean) {
+        private val dark = night || map?.kind == MapKind.SATELLITE
         private val plain = map == null && !night
         private val canvas = Canvas(bitmap)
         private val width = bitmap.width.toFloat()
         val height = bitmap.height.toFloat()
         private val scale = pixelsPerKm(bitmap.height, ringKm).toFloat()
-        private val front = if (night) YELLOW else INK
-        private val back = if (night) INK else YELLOW
+        private val front = if (dark) YELLOW else INK
+        private val back = if (dark) INK else YELLOW
 
         /** Around writing, which would be hard to read with yellow so close. */
-        private val paper = if (night) INK else if (map == null) YELLOW else Color.WHITE
+        private val paper = if (dark) INK else if (map == null) YELLOW else Color.WHITE
         private val thin = height / 200
 
         init {
             canvas.drawColor(if (night) INK else YELLOW)
             if (map != null) {
                 // The corner of an alert shows the middle of the same map.
-                val side = map.height * bitmap.width / bitmap.height
-                val from = Rect((map.width - side) / 2, 0, (map.width + side) / 2, map.height)
-                val tone = Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = if (night) DARK else SOFT }
-                canvas.drawBitmap(map, from, RectF(0f, 0f, width, height), tone)
+                val picture = map.picture
+                val side = picture.height * bitmap.width / bitmap.height
+                val from = Rect((picture.width - side) / 2, 0, (picture.width + side) / 2, picture.height)
+                val tone = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+                    if (map.kind == MapKind.STREETS) colorFilter = if (night) DARK else SOFT
+                }
+                canvas.drawBitmap(picture, from, RectF(0f, 0f, width, height), tone)
             }
         }
 
@@ -197,8 +202,16 @@ class CourseMap(private val context: Context) {
 
         fun label(text: String, ringKm: Int) = write(text, width / 2, height / 2 + ringKm * scale - textSize * 0.5f)
 
-        /** OpenStreetMap is free to use as long as the map says where it's from. */
-        fun credit() = write("© OpenStreetMap contributors", width - 14, height - 16, 22f, Paint.Align.RIGHT)
+        /** The maps are free to use as long as they say where they're from. */
+        fun credit() {
+            val lines = when (map?.kind ?: return) {
+                MapKind.STREETS -> STREETS_CREDIT
+                MapKind.SATELLITE -> SATELLITE_CREDIT
+            }
+            lines.asReversed().forEachIndexed { i, line ->
+                write(line, width - 24, height - 18 - i * 24, 18f, Paint.Align.RIGHT)
+            }
+        }
 
         private val textSize get() = height / 18
 
@@ -224,6 +237,12 @@ class CourseMap(private val context: Context) {
         const val NEARBY_SIZE = 960
         private const val ICON_SIZE = 192
         private const val LOOK_WIDTH = 48f
+
+        private val STREETS_CREDIT = listOf("OpenFreeMap © OpenMapTiles", "Data from OpenStreetMap")
+        private val SATELLITE_CREDIT = listOf(
+            "EOxCloudless by EOX IT Services GmbH",
+            "(Contains modified Copernicus Sentinel data 2025)",
+        ) + STREETS_CREDIT
 
         /** How far apart things are on a drawing of this height, when its outer ring is this far away. */
         fun pixelsPerKm(height: Int, ringKm: Int): Double = height * 0.45 / ringKm

@@ -46,7 +46,7 @@ class WatchService : LifecycleService() {
     private val spotter = Spotter()
     private val source: PlaneSource = AdsbFi
     private val routes by lazy { RouteBook(File(cacheDir, "routes")) }
-    private val maps by lazy { MapTiles(this) }
+    private val maps by lazy { Maps(this) }
     private val logos by lazy { Logos(this) }
     private var watching: Job? = null
 
@@ -123,7 +123,7 @@ class WatchService : LifecycleService() {
 
     /** Finds out more about a plane, but not for so long that it has gone by the time you look up. */
     private suspend fun alert(sighting: Sighting) = coroutineScope {
-        val map = async { quickly { maps.behind(sighting) } }
+        val map = async { quickly { maps.behind(sighting, store.settings.value.map) } }
         val logo = async { quickly { logos.of(sighting.plane) } }
         val leg = quickly { routes.legFor(sighting.plane) }
         // Photos are big, so only get one that will be shown.
