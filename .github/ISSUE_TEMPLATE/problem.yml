@@ -9,7 +9,7 @@ body:
     id: problem
     attributes:
       label: What went wrong?
-      description: Say what happened and what you expected. If it's about one plane, give its callsign or registration and the time. You can paste a screenshot here.
+      description: Say what happened and what you expected. If it's about one aircraft, give its callsign or registration and the time. You can paste a screenshot here.
       placeholder: A helicopter flew right over at 2:15 pm, and I didn't get an alert.
     validations:
       required: true

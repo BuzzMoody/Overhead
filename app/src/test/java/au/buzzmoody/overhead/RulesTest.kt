@@ -95,4 +95,48 @@ class RulesTest {
         val back = spotter.pick(listOf(plane()), home, settings, midday + Duration.ofMinutes(7))
         assertEquals(emptyList<Position>(), back.single().trail)
     }
+
+    private fun Spotter.look(minute: Long, vararg planes: Plane): Pair<Int, Set<String>> {
+        val now = midday + Duration.ofMinutes(minute)
+        return pick(planes.toList(), home, settings, now).size to takeGone(now)
+    }
+
+    /** About this far north of home. */
+    private fun plane(km: Double, ft: Int = 3_000) = plane(ft = ft).copy(position = Position(home.lat + km / 111.2, home.lon))
+
+    @Test
+    fun `clears an alert once the aircraft is out of range`() {
+        val spotter = Spotter()
+        assertEquals(1 to emptySet<String>(), spotter.look(0, plane(km = 9.0)))
+        // Just past the edge, so it stays.
+        assertEquals(0 to emptySet<String>(), spotter.look(1, plane(km = 11.5)))
+        assertEquals(0 to setOf("a"), spotter.look(2, plane(km = 12.5)))
+        assertEquals(0 to emptySet<String>(), spotter.look(3, plane(km = 15.0)))
+        // Back again soon after, which doesn't count as a new visit.
+        assertEquals(0 to emptySet<String>(), spotter.look(4, plane(km = 5.0)))
+    }
+
+    @Test
+    fun `keeps the alert while an aircraft circles`() {
+        val spotter = Spotter()
+        assertEquals(1, spotter.look(0, plane(km = 5.0)).first)
+        for (minute in 1L..20) assertEquals(0 to emptySet<String>(), spotter.look(minute, plane(km = 5.0)))
+    }
+
+    @Test
+    fun `clears an alert when the aircraft hasn't been seen for a few minutes`() {
+        val spotter = Spotter()
+        spotter.look(0, plane(km = 5.0))
+        for (minute in 1L..3) assertEquals(emptySet<String>(), spotter.look(minute).second)
+        assertEquals(setOf("a"), spotter.look(4).second)
+        assertEquals(emptySet<String>(), spotter.look(5).second)
+    }
+
+    @Test
+    fun `clears alerts even when it can't check`() {
+        val spotter = Spotter()
+        spotter.look(0, plane(km = 5.0))
+        assertEquals(emptySet<String>(), spotter.takeGone(midday + Duration.ofMinutes(2)))
+        assertEquals(setOf("a"), spotter.takeGone(midday + Duration.ofMinutes(4)))
+    }
 }

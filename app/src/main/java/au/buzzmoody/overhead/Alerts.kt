@@ -26,11 +26,11 @@ class Alerts(private val context: Context) {
     init {
         manager.createNotificationChannels(
             listOf(
-                NotificationChannel(PLANES, "Planes", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "A plane is close enough to see"
+                NotificationChannel(PLANES, "Aircraft", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "An aircraft is close enough to see"
                 },
                 NotificationChannel(WATCHING, "Watching", NotificationManager.IMPORTANCE_MIN).apply {
-                    description = "Shows while Overhead is looking for planes. You can hide it."
+                    description = "Shows while Overhead is looking for aircraft. You can hide it."
                 },
             ),
         )
@@ -66,12 +66,16 @@ class Alerts(private val context: Context) {
             .setStyle(style)
             .setContentIntent(open)
             .setAutoCancel(true)
-            // By then it's long gone.
-            .setTimeoutAfter(Duration.ofMinutes(20).toMillis())
+            // It's usually cleared long before this, once the aircraft has gone. This is in case the app can't.
+            .setTimeoutAfter(LONGEST_SHOWN.toMillis())
             .apply { if (photo != null) addAction(credit(photo.photo)) }
             .build()
         manager.notify(sighting.plane.hex, PLANE_ID, notification)
     }
+
+    fun clear(hex: String) = manager.cancel(hex, PLANE_ID)
+
+    fun clearAll() = manager.activeNotifications.filter { it.id == PLANE_ID }.forEach { manager.cancel(it.tag, it.id) }
 
     /** The whole photo, as Android has room for a wide one in the corner. */
     private fun thumbnail(picture: Bitmap): Bitmap =
@@ -91,7 +95,7 @@ class Alerts(private val context: Context) {
 
     fun watching(): Notification = Notification.Builder(context, WATCHING)
         .setSmallIcon(R.drawable.ic_airliner)
-        .setContentTitle("Watching for planes")
+        .setContentTitle("Watching for aircraft")
         .setContentIntent(
             PendingIntent.getActivity(
                 context,
@@ -106,6 +110,7 @@ class Alerts(private val context: Context) {
     companion object {
         const val WATCHING_ID = 1
         private const val PLANE_ID = 2
+        private val LONGEST_SHOWN = Duration.ofMinutes(30)
         private const val PLANES = "planes"
         private const val WATCHING = "watching"
         private const val YELLOW = 0xFFFFCC00.toInt()

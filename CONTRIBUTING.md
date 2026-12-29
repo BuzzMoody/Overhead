@@ -18,9 +18,9 @@ For anything bigger than a small fix, please suggest it first.
 
 ### What fits Overhead
 
-- **Worth looking up for.** An alert should mean there's a plane you can see. Fewer, better alerts win.
+- **Worth looking up for.** An alert should mean there's an aircraft you can see. Fewer, better alerts win.
 - **Easy on the battery.** It runs all day, so every location fix and request counts.
-- **Private.** Your location only goes to the services needed to find planes, and is never logged.
+- **Private.** Your location only goes to the services needed to find aircraft, and is never logged.
 - **Polite to other services.** Stay within their limits, credit them, and never work around a block.
 
 ### Make your change

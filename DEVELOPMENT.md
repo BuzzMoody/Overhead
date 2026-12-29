@@ -8,17 +8,17 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 
 | File | Role |
 | :-- | :-- |
-| `WatchService.kt` | Runs in the background and checks for planes once a minute. Starts again after a restart or an update |
-| `PlaneSource.kt` | Gets the planes near a position, from adsb.fi |
-| `RouteBook.kt`, `Route.kt` | Looks up where a plane is going, and checks that it makes sense |
-| `Photos.kt` | Finds a plane's photo |
-| `CourseMap.kt` | Draws where planes are, where one has been and where it's heading |
+| `WatchService.kt` | Runs in the background and checks for aircraft once a minute. Starts again after a restart or an update |
+| `PlaneSource.kt` | Gets the aircraft near a position, from adsb.fi |
+| `RouteBook.kt`, `Route.kt` | Looks up where an aircraft is going, and checks that it makes sense |
+| `Photos.kt` | Finds an aircraft's photo |
+| `CourseMap.kt` | Draws where aircraft are, where one has been and where it's heading |
 | `Maps.kt` | Draws the map that goes behind them: streets or satellite |
 | `Logos.kt` | Gets an airline's logo |
 | `SavedFiles.kt` | Keeps logos and routes on the phone for a while |
 | `Http.kt` | Fetches things from the internet |
-| `Plane.kt` | Reads the replies, and tells military, police and commercial planes apart |
-| `Rules.kt` | The settings, and which planes to alert for |
+| `Plane.kt` | Reads the replies, and tells military, police and commercial aircraft apart |
+| `Rules.kt` | The settings, and which aircraft to alert for |
 | `Sky.kt` | Distances, directions, and whether the sun is up |
 | `AlertText.kt` | The words of an alert |
 | `Alerts.kt` | Notifications |
@@ -28,7 +28,16 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 
 `Plane.kt`, `Rules.kt`, `Sky.kt`, `Route.kt`, `RouteBook.kt` and `AlertText.kt` don't use Android, so they can be tested without a phone.
 
-## Where planes come from
+## When alerts go away
+
+Each check clears the alerts of aircraft that are now more than a fifth past the distance they alert within. The extra
+stops one near the edge from vanishing as soon as it's shown. An aircraft that hasn't been seen for 3 minutes counts as
+gone too, such as after it lands or when there's no connection. Turning off **Watch for aircraft** clears them all.
+
+Android clears any alert after 30 minutes, in case the app is stopped and can't. That includes an aircraft that is still
+circling, which won't alert again until it has been away for half an hour.
+
+## Where aircraft come from
 
 [adsb.fi's open data](https://github.com/adsbfi/opendata) is free for personal use, up to one request a second, as long
 as the app credits it with a link. It's asked about a position rounded to about 1 km, and distances are worked out on
@@ -38,9 +47,9 @@ Its replies have the same format as ADS-B Exchange's, so another service only ne
 own API is US$10 for 10,000 requests a month, which is about one every four minutes.
 
 **Destinations** come from [Virtual Radar Server's standing data](https://github.com/vradarserver/standing-data), which is
-in the public domain (CC0). It lists the airports for each airline callsign, in one small file per airline. Planes don't
-send where they're going, and the lists can be out of date, so a destination is only shown if the plane is roughly on the
-way there. Small planes aren't listed.
+in the public domain (CC0). It lists the airports for each airline callsign, in one small file per airline. Aircraft don't
+send where they're going, and the lists can be out of date, so a destination is only shown if the aircraft is roughly on the
+way there. Small aircraft aren't listed.
 
 **Photos** are found with [hexdb.io](https://hexdb.io), which is free without a key for a project only you use. An app that
 other people can use needs a paid plan. Some photos are from Planespotters.net. Show them as they are, credit the
@@ -69,7 +78,7 @@ whatever is missing.
 **The course** is drawn from the positions seen in the last 15 minutes. The app looks 30 km further than it alerts, so that
 there's usually some to show.
 
-How planes are told apart, in this order:
+How aircraft are told apart, in this order:
 
 - **Police:** a callsign like `POL30`, or an owner with "police" in its name.
 - **Military:** marked as military in the data.
@@ -77,14 +86,14 @@ How planes are told apart, in this order:
 
 ## How it looks
 
-Yellow and ink, like the signs at an airport, with planes as the shapes you'd see from below.
+Yellow and ink, like the signs at an airport, with aircraft as the shapes you'd see from below.
 
-- **Yellow** (`#FFCC00`) means Overhead is watching, or marks a plane. Don't use it for anything else in light mode. In
+- **Yellow** (`#FFCC00`) means Overhead is watching, or marks an aircraft. Don't use it for anything else in light mode. In
   dark mode it's also the colour of buttons and switches.
 - **Ink** (`#161616`) is for writing and buttons. Everything else is a plain grey.
 - **B612**, made for Airbus cockpit screens, is for titles and figures. **Google Sans Flex** is for the rest.
 - **Shapes:** airliner, light plane, helicopter and military. They point north, and turn to face the way they're flying.
-- **Maps** have you in the middle and north at the top. A solid line is where a plane has been and dots are where it's
+- **Maps** have you in the middle and north at the top. A solid line is where an aircraft has been and dots are where it's
   heading.
 - **Alerts:** if there's a destination, the map is the big picture and the airline's logo is in the corner, or the photo if
   there's no logo. If there isn't, the photo is the big picture and the map is in the corner. Android only shows the first
