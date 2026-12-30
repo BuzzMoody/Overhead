@@ -32,7 +32,7 @@ body:
     id: device
     attributes:
       label: Phone and watch
-      placeholder: Pixel 10 Pro Fold, vívoactive 5
+      placeholder: Pixel 10 Pro Fold, Pixel Watch 4
   - type: textarea
     id: extra
     attributes:
