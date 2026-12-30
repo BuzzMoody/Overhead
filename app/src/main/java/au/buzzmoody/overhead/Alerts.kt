@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
+import android.media.AudioAttributes
+import android.net.Uri
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import java.time.Duration
@@ -26,9 +28,7 @@ class Alerts(private val context: Context) {
     init {
         manager.createNotificationChannels(
             listOf(
-                NotificationChannel(PLANES, "Aircraft", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "An aircraft is close enough to see"
-                },
+                aircraftChannel(manager.getNotificationChannel(BEFORE_SOUND)),
                 NotificationChannel(WATCHING, "Watching", NotificationManager.IMPORTANCE_MIN).apply {
                     description = "Shows while Overhead is looking for aircraft. You can hide it."
                 },
@@ -37,6 +37,28 @@ class Alerts(private val context: Context) {
                 },
             ),
         )
+        manager.deleteNotificationChannel(BEFORE_SOUND)
+    }
+
+    /**
+     * Android doesn't let an app change a channel's sound, so phones that had Overhead before it had its own get a new
+     * channel. It keeps what was chosen in Android's settings for the [old] one.
+     */
+    private fun aircraftChannel(old: NotificationChannel?) =
+        NotificationChannel(AIRCRAFT, "Aircraft", old?.importance ?: NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "An aircraft is close enough to see"
+            val attributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            setSound(if (old?.hasUserSetSound() == true) old.sound else chime(), attributes)
+            if (old != null) enableVibration(old.shouldVibrate())
+        }
+
+    /** By name, as Android remembers it and the number can be different in the next version. */
+    private fun chime(): Uri = with(context.resources) {
+        val name = "${getResourceTypeName(R.raw.aircraft)}/${getResourceEntryName(R.raw.aircraft)}"
+        "android.resource://${context.packageName}/$name".toUri()
     }
 
     /**
@@ -60,7 +82,7 @@ class Alerts(private val context: Context) {
             .setSummaryText(text.full)
         // The big map would only be repeated in the corner.
         if (bigPhoto == null && corner == null) style.bigLargeIcon(null as Icon?)
-        val notification = Notification.Builder(context, PLANES)
+        val notification = Notification.Builder(context, AIRCRAFT)
             .setSmallIcon(sighting.plane.shape.icon)
             .setColor(YELLOW)
             .setContentTitle(text.title)
@@ -130,7 +152,8 @@ class Alerts(private val context: Context) {
         private const val PLANE_ID = 2
         private const val UPDATE_ID = 3
         private val LONGEST_SHOWN = Duration.ofMinutes(30)
-        private const val PLANES = "planes"
+        private const val AIRCRAFT = "aircraft"
+        private const val BEFORE_SOUND = "planes"
         private const val WATCHING = "watching"
         private const val UPDATES = "updates"
         private const val YELLOW = 0xFFFFCC00.toInt()

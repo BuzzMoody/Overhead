@@ -45,6 +45,8 @@ You need a phone with Android 15 or later.
 While it's watching, Android shows a quiet notification. You can hide it by turning off **Watching** in the app's
 notification settings.
 
+Alerts have their own short, quiet chime. To use another sound, or none, choose **Aircraft** in the same settings.
+
 ### Updates
 
 Overhead looks for a new version when you open it, and once a day while it's watching. When there is one, you get a
