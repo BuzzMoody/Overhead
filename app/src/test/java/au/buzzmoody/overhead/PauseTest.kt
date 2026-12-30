@@ -1,10 +1,10 @@
 package au.buzzmoody.overhead
 
-import android.Manifest
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.view.ContextThemeWrapper
 import android.widget.FrameLayout
@@ -45,8 +45,8 @@ class PauseTest {
         val watching = shadowOf(service.get()).lastForegroundNotification
 
         service.withIntent(watching.tap("Pause")).startCommand(0, 2)
-        assertTrue(shadowOf(service.get()).isStoppedBySelf)
-        service.destroy()
+        assertFalse(shadowOf(service.get()).isStoppedBySelf)
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE, service.get().foregroundServiceType)
         assertFalse(wakeLock.isHeld)
         assertNull(WatchService.currentStatus.value)
         assertFalse(store.settings.value.on)
@@ -54,11 +54,13 @@ class PauseTest {
         assertEquals(listOf("Paused"), shown)
 
         val resume = manager.activeNotifications.single().notification.tap("Resume")
-        val again = Robolectric.buildService(WatchService::class.java, resume).create().startCommand(0, 1)
+        service.withIntent(resume).startCommand(0, 3)
+        assertTrue(ShadowPowerManager.getLatestWakeLock().isHeld)
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION, service.get().foregroundServiceType)
         assertTrue(store.settings.value.on)
         assertFalse(store.settings.value.paused)
-        assertEquals("Watching for aircraft", shadowOf(again.get()).lastForegroundNotification.title())
-        again.destroy()
+        assertEquals("Watching for aircraft", shadowOf(service.get()).lastForegroundNotification.title())
+        service.destroy()
     }
 
     @Test
@@ -86,10 +88,12 @@ class PauseTest {
 
     @Test
     fun `it stays paused after a restart`() {
-        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         store.update { Settings(on = false, paused = true) }
         RestartReceiver().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
-        assertEquals(listOf("Paused"), shown)
-        assertNull(shadowOf(app).nextStartedService)
+        val service = Robolectric.buildService(WatchService::class.java, shadowOf(app).nextStartedService)
+        service.create().startCommand(0, 1)
+        assertEquals("Paused", shadowOf(service.get()).lastForegroundNotification.title())
+        assertFalse(ShadowPowerManager.getLatestWakeLock()?.isHeld == true)
+        service.destroy()
     }
 }

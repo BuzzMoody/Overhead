@@ -96,7 +96,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // In case Android stopped it, such as after a permission was taken away and given back.
-        if (SettingsStore.of(this).settings.value.on && Access.of(this).location) WatchService.start(this)
+        val settings = SettingsStore.of(this).settings.value
+        if (settings.paused || settings.on && Access.of(this).location) WatchService.start(this)
     }
 }
 

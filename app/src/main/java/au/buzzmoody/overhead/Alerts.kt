@@ -147,9 +147,8 @@ class Alerts(private val context: Context) {
 
     fun watching(): Notification = constant("Watching for aircraft", null, "Pause", WatchService.pause(context))
 
-    /** Takes the place of the one for watching. It's only a notification, so nothing has to run to show it. */
-    fun showPaused(title: String = "Paused", text: String = "Not looking for aircraft") =
-        manager.notify(WATCHING_ID, constant(title, text, "Resume", WatchService.resume(context)))
+    fun paused(title: String = "Paused", text: String = "Not looking for aircraft"): Notification =
+        constant(title, text, "Resume", WatchService.resume(context))
 
     /**
      * Android only shows buttons once a notification is opened out, so there's one of our own for before that. The usual one

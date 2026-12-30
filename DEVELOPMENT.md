@@ -41,11 +41,12 @@ circling, which won't alert again until it has been away for half an hour.
 
 ## Pausing
 
-**Pause** turns watching off and stops the service, so there's no location, no wake lock and no checks. An ordinary
-notification takes the place of the service's, and nothing has to run to show it. **Resume** starts the service again.
+**Pause** cancels everything the service is doing and releases the wake lock, so there's no location and no checks. The
+service itself stays, idle, only to hold the notification with **Resume**. Bedtime mode and Do Not Disturb can hide ordinary
+notifications from the shade, but leave a running service's there. While paused its type is `specialUse`, not `location`.
 
-`Settings.paused` only remembers to keep that notification, such as after a restart. `Settings.on` is what decides whether
-to watch, and it's false while paused.
+`Settings.paused` brings that notification back after a restart. `Settings.on` is what decides whether to watch, and it's
+false while paused.
 
 Android hides a notification's buttons until it's opened out, so `constant.xml` puts one beside the words. Keep the
 **Watching** channel's importance at low: at the minimum, Android only shows one line without the button.

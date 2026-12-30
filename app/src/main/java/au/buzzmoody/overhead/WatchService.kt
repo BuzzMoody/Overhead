@@ -2,6 +2,7 @@ package au.buzzmoody.overhead
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -31,6 +32,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,11 +42,11 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Looks for planes for as long as it runs. */
+/** Looks for planes for as long as it runs, except while paused. Then it only holds the notification to resume with. */
 class WatchService : LifecycleService() {
     private val store by lazy { SettingsStore.of(this) }
     private val alerts by lazy { Alerts(this) }
-    private val spotter = Spotter()
+    private var spotter = Spotter()
     private val source: PlaneSource = AdsbFi
     private val routes by lazy { RouteBook(File(cacheDir, "routes")) }
     private val maps by lazy { Maps(this) }
@@ -58,23 +60,28 @@ class WatchService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        if (intent?.action == PAUSE) {
-            pause()
-            return START_NOT_STICKY
+        val resuming = intent?.action == RESUME
+        if (intent?.action == PAUSE) store.update { it.copy(on = false, paused = true) }
+        if (store.settings.value.paused && !resuming) {
+            pause(alerts.paused())
+            return START_STICKY
         }
         try {
             startForeground(Alerts.WATCHING_ID, alerts.watching(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         } catch (e: SecurityException) {
             // Android refuses if the app may no longer use the location.
             Log.w(TAG, "Couldn't start", e)
+            if (resuming) {
+                pause(alerts.paused("Needs your location", "Tap to open Overhead"))
+                return START_STICKY
+            }
             status.value = "Stopped: Overhead needs your location all the time"
-            if (intent?.action == RESUME) alerts.showPaused("Needs your location", "Tap to open Overhead")
             stopSelf()
             return START_NOT_STICKY
         }
-        if (intent?.action == RESUME) store.update { it.copy(on = true, paused = false) }
+        if (resuming) store.update { it.copy(on = true, paused = false) }
         if (watching == null) {
-            @SuppressLint("WakelockTimeout") // Released in onDestroy.
+            @SuppressLint("WakelockTimeout") // Released in stopWatching.
             wakeLock.acquire()
             // Any from before a restart, as nothing is keeping track of them.
             alerts.clearAll()
@@ -83,20 +90,25 @@ class WatchService : LifecycleService() {
         return START_STICKY
     }
 
-    /** Stops everything, and leaves a notification to start again with. */
-    private fun pause() {
-        store.update { it.copy(on = false, paused = true) }
-        // Otherwise the notification would go when the service does.
-        stopForeground(STOP_FOREGROUND_DETACH)
-        alerts.showPaused()
-        stopSelf()
+    /** Stops everything but the service, as Bedtime mode can hide notifications that don't belong to one. */
+    private fun pause(notification: Notification) {
+        startForeground(Alerts.WATCHING_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        stopWatching()
     }
 
-    override fun onDestroy() {
+    private fun stopWatching() {
+        // Alerts that are being put together, and checks for an update, as well as the watching.
+        lifecycleScope.coroutineContext.cancelChildren()
+        watching = null
+        spotter = Spotter()
         if (wakeLock.isHeld) wakeLock.release()
         status.value = null
         nearby.value = null
         alerts.clearAll()
+    }
+
+    override fun onDestroy() {
+        stopWatching()
         super.onDestroy()
     }
 
@@ -273,10 +285,8 @@ class RestartReceiver : BroadcastReceiver() {
             Alerts(context).updated()
         }
         val settings = SettingsStore.of(context).settings.value
-        // Stays paused, but the notification has gone.
-        if (settings.paused) Alerts(context).showPaused()
         val allowed = context.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
-        if (allowed && settings.on) WatchService.start(context)
+        if (settings.paused || allowed && settings.on) WatchService.start(context)
     }
 }
