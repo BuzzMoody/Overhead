@@ -2,6 +2,7 @@ package au.buzzmoody.overhead
 
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalTime
 
 /** What to draw behind the planes. */
 enum class MapKind { STREETS, SATELLITE }
@@ -27,6 +28,8 @@ data class Settings(
 
     fun rangeKm(plane: Plane) = if (plane.isLow) lowKm else highKm
 
+    fun reaches(sighting: Sighting) = sighting.distanceKm <= rangeKm(sighting.plane)
+
     fun allows(plane: Plane, distanceKm: Double, daytime: Boolean): Boolean {
         if (distanceKm > rangeKm(plane)) return false
         return daytime || when (plane.kind) {
@@ -38,8 +41,11 @@ data class Settings(
     }
 }
 
-/** The planes that are close enough to alert for, whether or not they did. */
-data class Nearby(val here: Position, val planes: List<Plane>)
+/** The sky at the last check, including planes that are too far away to alert for. */
+data class Nearby(val here: Position, val planes: List<Sighting>, val checked: LocalTime) {
+    /** The planes that are close enough to alert for, whether or not they did, with the closest first. */
+    fun inRange(settings: Settings): List<Sighting> = planes.filter(settings::reaches).sortedBy { it.distanceKm }
+}
 
 data class Sighting(
     val plane: Plane,
@@ -67,8 +73,8 @@ class Spotter {
     fun pick(planes: List<Plane>, from: Position, settings: Settings, now: Instant): List<Sighting> {
         lastSeen.values.removeIf { it < now - FORGET_AFTER }
         val daytime = isDaytime(now, from)
-        val sightings = planes.map { Sighting(it, from, trails[it.hex]?.points.orEmpty().toList()) }
-        follow(planes, now)
+        val sightings = follow(planes, from)
+        remember(planes, now)
         for (sighting in sightings) {
             val hex = sighting.plane.hex
             if (hex !in alerted) continue
@@ -91,6 +97,10 @@ class Spotter {
             .sortedBy { it.distanceKm }
     }
 
+    /** The planes with where they've been, for the app's map. */
+    fun follow(planes: List<Plane>, from: Position): List<Sighting> =
+        planes.map { Sighting(it, from, trails[it.hex]?.points.orEmpty().toList()) }
+
     /**
      * The planes whose alerts are out of date, once each. That's any that have flown out of range, or haven't been seen
      * for a few minutes, such as after landing or when there's no connection.
@@ -101,7 +111,7 @@ class Spotter {
         return (gone + lost).also { gone.clear() }
     }
 
-    private fun follow(planes: List<Plane>, now: Instant) {
+    private fun remember(planes: List<Plane>, now: Instant) {
         // After a gap, the line between the two points could be nothing like where it went.
         trails.values.removeIf { it.updated < now - LONGEST_GAP }
         for (plane in planes) {

@@ -75,7 +75,9 @@ dependencies {
     implementation(libs.lifecycle.service)
     implementation(libs.coroutines)
     implementation(libs.maplibre)
+    implementation(libs.window)
     testImplementation(libs.junit)
     testImplementation(libs.json)
     testImplementation(libs.robolectric)
+    testImplementation(libs.window.testing)
 }

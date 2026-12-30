@@ -5,11 +5,15 @@ shows its notifications.
 
 <p align="center">
   <img src=".github/screenshots/alert.png" width="48%" alt="An alert for a Boeing 737-800 to Perth, which says to look west and shows its course on a map">
-  <img src=".github/screenshots/open-fold.png" width="48%" alt="Overhead on an open foldable phone, with a map of the aircraft around you on the left and the settings on the right">
+  <img src=".github/screenshots/open-fold.png" width="48%" alt="Overhead on an open foldable phone, with a map and list of the aircraft around you on the left and the settings on the right">
 </p>
 <p align="center">
   <img src=".github/screenshots/phone.png" width="32%" alt="Overhead on a phone, with the map above the settings">
   <img src=".github/screenshots/phone-dark.png" width="32%" alt="The same screen in dark mode">
+</p>
+<p align="center">
+  <img src=".github/screenshots/half-open-fold.png" width="38%" alt="Overhead on a half-open foldable, with the map above the crease and the settings below it">
+  <img src=".github/screenshots/tablet.png" width="59%" alt="Overhead on a tablet, with the list of aircraft, the map and the settings side by side">
 </p>
 <p align="center"><sub>Simulated, with made-up aircraft. Maps © OpenMapTiles, data from
 <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</sub></p>
@@ -23,7 +27,9 @@ shows its notifications.
 - **Has streets or satellite pictures** behind the aircraft, whichever you choose.
 - **Says where it's going,** for most airline flights, with the airline's logo. Small aircraft don't have a published
   destination, so their alerts have a photo instead, with the map in the corner.
-- **Shows every aircraft near you** on a map in the app.
+- **Shows every aircraft near you** on a map in the app, with a list of the ones in range. Tap one to see its course, or to
+  open it on ADS-B Exchange. The faint ones are too far away to alert for.
+- **Fits your screen,** whether that's a phone, a foldable that's open or standing half open on a table, or a tablet.
 - **Links to the flight.** Tap an alert to open that aircraft on [ADS-B Exchange](https://globe.adsbexchange.com/).
 - **Lets you choose how close.** Low aircraft, under 10,000 ft, count within 10 km, and higher ones within 30 km. You can
   change both, up to 100 km.

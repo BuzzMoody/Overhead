@@ -2,6 +2,7 @@ package au.buzzmoody.overhead
 
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -22,6 +23,16 @@ class RulesTest {
         assertFalse(settings.allows(plane(), 10.1, daytime = true))
         assertTrue(settings.allows(plane(ft = 38_000), 30.0, daytime = true))
         assertFalse(settings.allows(plane(ft = 38_000), 30.1, daytime = true))
+    }
+
+    @Test
+    fun `lists the planes in range with the closest first`() {
+        fun away(hex: String, km: Double, ft: Int) = Sighting(
+            Plane(hex, Position(home.lat + km / 111.2, home.lon), altitudeFt = ft), home,
+        )
+        val sky = listOf(away("high", 25.0, 30_000), away("low", 4.0, 3_000), away("too far", 25.0, 3_000))
+        val nearby = Nearby(home, sky, LocalTime.NOON)
+        assertEquals(listOf("low", "high"), nearby.inRange(settings).map { it.plane.hex })
     }
 
     @Test

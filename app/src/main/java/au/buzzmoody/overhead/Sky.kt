@@ -36,6 +36,9 @@ private val COMPASS =
 
 fun compass(degrees: Double): String = COMPASS[(degrees / 45).roundToInt().mod(8)]
 
+/** Such as NE. */
+fun compassLetters(degrees: Double): String = compass(degrees).split("-").joinToString("") { it.take(1) }.uppercase()
+
 /** Whether any of the sun is above the horizon. Good to about a minute. */
 fun isDaytime(at: Instant, where: Position): Boolean = sunAltitude(at, where) > -0.833
 

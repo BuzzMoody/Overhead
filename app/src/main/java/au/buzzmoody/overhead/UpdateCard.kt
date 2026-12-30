@@ -80,7 +80,7 @@ fun UpdateCard(update: Update, firstTime: Boolean, onUpdate: () -> Unit) {
                         },
                     )
                     Button(onUpdate, Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                        Text(if (step.failed) "Try again" else "Update", style = MaterialTheme.typography.bodyLarge)
+                        Text(if (step.failed) "Try again" else "Update")
                     }
                 }
                 is UpdateStep.Downloading -> {
