@@ -1,6 +1,7 @@
 # ![Overhead](.github/banner.svg)
 
-An Android app that tells you when an aircraft is close enough to see, on your phone and your Garmin watch.
+An Android app that tells you when an aircraft is close enough to see, on your phone and any watch that
+shows its notifications.
 
 ## What it does
 
@@ -26,8 +27,8 @@ You need a phone with Android 15 or later.
 1. Download `Overhead.apk` from the [latest release](https://github.com/BuzzMoody/Overhead/releases/latest) and open it.
 2. Open Overhead, choose **Allow**, and turn on **Watch for aircraft**.
 3. To have it start by itself after your phone restarts, choose **Allow** again and pick **Allow all the time**.
-4. Choose **Send an example alert** to see how alerts look. To get them on a Garmin watch, turn on notifications for
-   Overhead in Garmin Connect.
+4. Choose **Send an example alert** to see how alerts look. To get them on a watch too, turn on notifications for
+   Overhead in your watch's phone app.
 
 While it's watching, Android shows a quiet notification. You can hide it by turning off **Watching** in the app's
 notification settings.
