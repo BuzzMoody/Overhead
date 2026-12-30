@@ -23,5 +23,6 @@
         android:background="@drawable/notification_button"
         android:gravity="center"
         android:minHeight="36dp"
-        android:paddingHorizontal="16dp" />
+        android:paddingHorizontal="16dp"
+        android:textColor="?android:attr/colorAccent" />
 </LinearLayout>
