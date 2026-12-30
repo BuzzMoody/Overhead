@@ -1,6 +1,7 @@
 package au.buzzmoody.overhead
 
 import android.Manifest
+import android.app.Activity
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
@@ -16,11 +17,20 @@ import android.view.View.MeasureSpec
 import android.widget.FrameLayout
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.get
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowLayoutInfo
+import androidx.window.testing.layout.FoldingFeature
+import androidx.window.testing.layout.TestWindowLayoutInfo
 import java.io.File
 import java.time.Instant
+import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
@@ -41,7 +51,7 @@ import org.robolectric.shadows.ShadowLooper
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], shadows = [SavedMaps::class])
+@Config(sdk = [36], shadows = [SavedMaps::class, Folds::class])
 class ScreenshotTest {
     private val app: Application = RuntimeEnvironment.getApplication()
 
@@ -53,9 +63,11 @@ class ScreenshotTest {
             Manifest.permission.ACCESS_BACKGROUND_LOCATION,
             Manifest.permission.POST_NOTIFICATIONS,
         )
+        SavedMaps.missing = null
+        (WatchService.currentStatus as MutableStateFlow).value = null
         SettingsStore.of(app).update { Settings(on = true) }
-        (WatchService.currentNearby as MutableStateFlow).value = Nearby(MELBOURNE, SKY)
-        (WatchService.currentStatus as MutableStateFlow).value = "Checked at 10:42 am: ${SKY.size} aircraft within 30 km"
+        (WatchService.currentNearby as MutableStateFlow).value = 
+            Nearby(MELBOURNE, SKY.map { Sighting(it, MELBOURNE, trailOf(it)) }, LocalTime.of(10, 42))
     }
 
     @Test
@@ -71,17 +83,37 @@ class ScreenshotTest {
     fun `open fold`() = compare("open-fold", screen())
 
     @Test
+    @Config(qualifiers = "w852dp-h883dp-notnight-320dpi")
+    fun `half-open fold`() = compare("half-open-fold", screen(FoldingFeature.State.HALF_OPENED))
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-notnight-320dpi")
+    fun tablet() = compare("tablet", screen())
+
+    @Test
     @Config(qualifiers = "w412dp-h915dp-notnight-320dpi")
     fun alert() = compare("alert", drawAlert())
 
-    private fun screen(): Bitmap {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        // The map is fetched in the background, once the screen has settled.
-        repeat(40) {
-            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
-            Thread.sleep(25)
-        }
-        return activity.window.decorView.picture()
+    private fun screen(fold: FoldingFeature.State? = null): Bitmap {
+        Folds.state = fold
+        val opened = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity = opened.get()
+        settle()
+        // Lays it out again, which doesn't happen by itself here after it has changed for a fold.
+        activity.window.decorView.picture()
+        settle()
+        val picture = activity.window.decorView.picture()
+        // Otherwise it's still there for the next test, which then can't finish drawing.
+        opened.close()
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+        SavedMaps.missing?.let { fail("There's no $it") }
+        return picture
+    }
+
+    /** The map is fetched in the background, once the screen has stopped changing. */
+    private fun settle() = repeat(20) {
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+        Thread.sleep(25)
     }
 
     private fun drawAlert(): Bitmap {
@@ -147,18 +179,30 @@ class ScreenshotTest {
         val MORNING: Instant = Instant.parse("2026-12-29T23:42:00Z")
         val MELBOURNE = Position(-37.81, 144.96)
 
-        private fun plane(hex: String, lat: Double, lon: Double, track: Double, category: String, callsign: String? = null) =
-            Plane(hex, Position(lat, lon), callsign = callsign, altitudeFt = 5_000, track = track, category = category)
-
         /** Not real flights. */
         val SKY = listOf(
-            plane("000001", -37.700, 144.900, 165.0, "A3", "AAA101"),
-            plane("000002", -37.640, 144.790, 340.0, "A3", "AAA102"),
-            plane("000003", -37.905, 145.120, 75.0, "A1"),
-            plane("000004", -37.755, 145.035, 215.0, "A7"),
-            plane("000005", -37.930, 144.780, 40.0, "A3", "AAA103"),
-            plane("000006", -37.735, 145.190, 290.0, "A1"),
+            Plane(
+                "000001", Position(-37.700, 144.900), "AAA101", type = "Boeing 737-800",
+                altitudeFt = 5_000, track = 165.0, category = "A3",
+            ),
+            Plane(
+                "000002", Position(-37.640, 144.790), "AAA102", type = "C-130J Hercules",
+                altitudeFt = 12_400, track = 340.0, military = true,
+            ),
+            Plane("000003", Position(-37.905, 145.120), type = "Cessna 172S", altitudeFt = 2_800, track = 75.0, category = "A1"),
+            Plane("000004", Position(-37.755, 145.035), "POL30", type = "Police helicopter", altitudeFt = 1_600, track = 215.0, category = "A7"),
+            Plane(
+                "000005", Position(-37.930, 144.780), "AAA103", type = "Airbus A320",
+                altitudeFt = 18_900, track = 40.0, category = "A3",
+            ),
+            Plane("000006", Position(-37.735, 145.190), type = "Diamond DA40", altitudeFt = 4_200, track = 290.0, category = "A1"),
         )
+
+        /** Straight behind it, and about 9 km long. */
+        private fun trailOf(plane: Plane): List<Position> {
+            val back = Math.toRadians(plane.track!! + 180)
+            return listOf(Position(plane.position.lat + 0.08 * cos(back), plane.position.lon + 0.1 * sin(back)))
+        }
     }
 }
 
@@ -168,7 +212,26 @@ class SavedMaps {
     @Implementation
     fun around(at: Position, width: Int, height: Int, pixelsPerKm: Double, kind: MapKind): Background {
         val name = "/maps/melbourne-${width}x$height.png"
-        val picture = checkNotNull(BitmapFactory.decodeStream(javaClass.getResourceAsStream(name))) { "No $name" }
-        return Background(picture, kind)
+        val picture = javaClass.getResourceAsStream(name)?.let(BitmapFactory::decodeStream)
+        if (picture == null) missing = "$name, with $pixelsPerKm pixels per km"
+        return Background(picture ?: createBitmap(width, height), kind)
+    }
+
+    companion object {
+        @Volatile var missing: String? = null
+    }
+}
+
+/** Says that the screen is folded across the middle, if a test asks for that. */
+@Implements(className = "androidx.window.layout.WindowInfoTrackerImpl", isInAndroidSdk = false)
+class Folds {
+    @Implementation
+    fun windowLayoutInfo(activity: Activity): Flow<WindowLayoutInfo> {
+        val fold = state?.let { FoldingFeature(activity, state = it, orientation = FoldingFeature.Orientation.HORIZONTAL) }
+        return flowOf(TestWindowLayoutInfo(listOfNotNull(fold)))
+    }
+
+    companion object {
+        var state: FoldingFeature.State? = null
     }
 }

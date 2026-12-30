@@ -11,11 +11,7 @@ private const val METRES_PER_FOOT = 0.3048
 data class AlertText(val title: String, val short: String, val full: String)
 
 fun Sighting.toText(): AlertText {
-    val name = plane.type ?: when (plane.kind) {
-        Kind.MILITARY -> "Military aircraft"
-        Kind.POLICE -> "Police aircraft"
-        else -> "Aircraft"
-    }
+    val name = plane.name
     val label = when (plane.kind) {
         Kind.MILITARY -> "Military: "
         Kind.POLICE -> "Police: "
@@ -24,12 +20,10 @@ fun Sighting.toText(): AlertText {
 
     val destination = leg?.let { " to ${it.to.place}" }.orEmpty()
     val away = if (distanceKm < 1) "under 1 km" else "${distanceKm.roundToInt()} km"
-    val up = plane.altitudeFt?.let {
-        " ${Math.toDegrees(atan2(it * METRES_PER_FOOT, distanceKm * 1000)).roundToInt()}° up,"
-    }.orEmpty()
+    val up = degreesUp?.let { " $it° up," }.orEmpty()
     val look = "Look ${compass(bearing)},$up $away away"
 
-    val altitude = plane.altitudeFt?.let { String.format(Locale.ENGLISH, "%,d ft", it) }
+    val altitude = plane.height
     val speed = plane.speedKnots?.let { "${(it * KM_PER_NAUTICAL_MILE).roundToInt()} km/h" }
     val climb = plane.climbFtPerMin?.let {
         when {
@@ -47,11 +41,30 @@ fun Sighting.toText(): AlertText {
     // Android only shows the first two lines of these, and the watch can show more.
     val full = listOf(look, movement, course, identity).filter(String::isNotEmpty).joinToString("\n")
     // An alert that isn't opened out has one short line, so this is only what fits: "SW" instead of "south-west".
-    val direction = compass(bearing).split("-").let { if (it.size > 1) it.joinToString("") { word -> word.take(1) }.uppercase() else it[0] }
+    val direction = compass(bearing).let { if ('-' in it) compassLetters(bearing) else it }
     val short = listOfNotNull(sentence("$direction,$up $away"), altitude).joinToString(". ")
 
     return AlertText(label + name + destination, short, full)
 }
+
+val Plane.name: String
+    get() = type ?: when (kind) {
+        Kind.MILITARY -> "Military aircraft"
+        Kind.POLICE -> "Police aircraft"
+        else -> "Aircraft"
+    }
+
+private val Plane.height get() = altitudeFt?.let { String.format(Locale.ENGLISH, "%,d ft", it) }
+
+/** How far above the horizon to look. */
+private val Sighting.degreesUp: Int?
+    get() = plane.altitudeFt?.let { Math.toDegrees(atan2(it * METRES_PER_FOOT, distanceKm * 1000)).roundToInt() }
+
+/** For the app's list, such as "NE · 3° up · 1,600 ft". */
+val Sighting.whereToLook: String
+    get() = listOfNotNull(compassLetters(bearing), degreesUp?.let { "$it° up" }, plane.height).joinToString(" · ")
+
+val Sighting.away: String get() = if (distanceKm < 1) "<1 km" else "${distanceKm.roundToInt()} km"
 
 private fun sentence(vararg parts: String?) =
     parts.filterNotNull().joinToString(", ").replaceFirstChar(Char::uppercase)

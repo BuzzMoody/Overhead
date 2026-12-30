@@ -1,6 +1,7 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.5.0"
+window = "1.5.1"
 
 [libraries]
 activity-compose = { module = "androidx.activity:activity-compose", version = "1.13.1" }
@@ -14,6 +15,8 @@ lifecycle-service = { module = "androidx.lifecycle:lifecycle-service", version =
 maplibre = { module = "org.maplibre.gl:android-sdk", version = "13.8.1" }
 material3 = { module = "androidx.compose.material3:material3" }
 robolectric = { module = "org.robolectric:robolectric", version = "4.18.1" }
+window = { module = "androidx.window:window", version.ref = "window" }
+window-testing = { module = "androidx.window:window-testing", version.ref = "window" }
 
 [plugins]
 android = { id = "com.android.application", version.ref = "agp" }

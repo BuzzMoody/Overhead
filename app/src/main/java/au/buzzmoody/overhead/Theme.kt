@@ -11,12 +11,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 
-private val Yellow = Color(0xFFFFCC00)
-private val Ink = Color(0xFF161616)
+val Yellow = Color(0xFFFFCC00)
+val Ink = Color(0xFF161616)
 private val White = Color(0xFFFFFFFF)
 
-/** Yellow means Overhead is watching, or marks a plane. Everything else is ink and plain greys. */
+/** Yellow means Overhead is watching, or marks a plane. In dark mode, the heading over the map is dark instead of yellow. Everything else is ink and plain greys. */
 private val Light = lightColorScheme(
     primary = Ink,
     onPrimary = White,
@@ -25,62 +27,62 @@ private val Light = lightColorScheme(
     inversePrimary = Yellow,
     secondary = Color(0xFF54575C),
     onSecondary = White,
-    secondaryContainer = Color(0xFFDADCE0),
+    secondaryContainer = Color(0xFFD5D8DE),
     onSecondaryContainer = Ink,
     tertiary = Color(0xFF54575C),
     onTertiary = White,
-    tertiaryContainer = Color(0xFFDADCE0),
+    tertiaryContainer = Color(0xFFD5D8DE),
     onTertiaryContainer = Ink,
-    background = Color(0xFFEFF0F2),
+    background = Color(0xFFECEEF1),
     onBackground = Ink,
-    surface = Color(0xFFEFF0F2),
+    surface = Color(0xFFECEEF1),
     onSurface = Ink,
-    surfaceVariant = Color(0xFFE1E3E7),
+    surfaceVariant = Color(0xFFE3E5E9),
     onSurfaceVariant = Color(0xFF54575C),
     inverseSurface = Color(0xFF2E3033),
     inverseOnSurface = Color(0xFFF0F1F3),
-    outline = Color(0xFF74777C),
-    outlineVariant = Color(0xFFC6C9CE),
+    outline = Color(0xFF8B8F96),
+    outlineVariant = Color(0xFFC8CCD2),
     surfaceBright = White,
     surfaceDim = Color(0xFFD6D8DB),
     surfaceContainerLowest = White,
-    surfaceContainerLow = Color(0xFFF6F7F8),
-    surfaceContainer = Color(0xFFEFF0F2),
-    surfaceContainerHigh = Color(0xFFE8EAED),
-    surfaceContainerHighest = Color(0xFFE1E3E7),
+    surfaceContainerLow = White,
+    surfaceContainer = Color(0xFFECEEF1),
+    surfaceContainerHigh = Color(0xFFE3E5E9),
+    surfaceContainerHighest = Color(0xFFD8DBE0),
 )
 
 private val Dark = darkColorScheme(
     primary = Yellow,
     onPrimary = Ink,
-    primaryContainer = Yellow,
-    onPrimaryContainer = Ink,
+    primaryContainer = Color(0xFF1D2022),
+    onPrimaryContainer = Color(0xFFE8E9EB),
     inversePrimary = Ink,
-    secondary = Color(0xFFB4B7BC),
+    secondary = Color(0xFFA7ABB1),
     onSecondary = Ink,
-    secondaryContainer = Color(0xFF43464A),
+    secondaryContainer = Color(0xFF33363B),
     onSecondaryContainer = Color(0xFFE8E9EB),
-    tertiary = Color(0xFFB4B7BC),
+    tertiary = Color(0xFFA7ABB1),
     onTertiary = Ink,
-    tertiaryContainer = Color(0xFF43464A),
+    tertiaryContainer = Color(0xFF33363B),
     onTertiaryContainer = Color(0xFFE8E9EB),
     background = Color(0xFF101112),
     onBackground = Color(0xFFE8E9EB),
     surface = Color(0xFF101112),
     onSurface = Color(0xFFE8E9EB),
-    surfaceVariant = Color(0xFF43464A),
-    onSurfaceVariant = Color(0xFFB4B7BC),
+    surfaceVariant = Color(0xFF25282B),
+    onSurfaceVariant = Color(0xFFA7ABB1),
     inverseSurface = Color(0xFFE8E9EB),
     inverseOnSurface = Color(0xFF2E3033),
-    outline = Color(0xFF8E9196),
-    outlineVariant = Color(0xFF43464A),
-    surfaceBright = Color(0xFF1D1F21),
+    outline = Color(0xFF686C73),
+    outlineVariant = Color(0xFF3A3E43),
+    surfaceBright = Color(0xFF1B1D1F),
     surfaceDim = Color(0xFF101112),
     surfaceContainerLowest = Color(0xFF0B0C0D),
     surfaceContainerLow = Color(0xFF17191A),
-    surfaceContainer = Color(0xFF1D1F21),
-    surfaceContainerHigh = Color(0xFF26282A),
-    surfaceContainerHighest = Color(0xFF303336),
+    surfaceContainer = Color(0xFF1B1D1F),
+    surfaceContainerHigh = Color(0xFF25282B),
+    surfaceContainerHighest = Color(0xFF2F3337),
 )
 
 /** Made for the screens in an Airbus cockpit. For titles and figures. */
@@ -89,20 +91,29 @@ private val B612 = FontFamily(Font(R.font.b612_bold, FontWeight.Bold))
 private val GoogleSansFlex = FontFamily(
     Font(R.font.google_sans_flex_regular, FontWeight.Normal),
     Font(R.font.google_sans_flex_medium, FontWeight.Medium),
+    Font(R.font.google_sans_flex_semibold, FontWeight.SemiBold),
 )
 
 private val Lettering = Typography().run {
-    fun TextStyle.title() = copy(fontFamily = B612, fontWeight = FontWeight.Bold)
-    fun TextStyle.text() = copy(fontFamily = GoogleSansFlex)
     copy(
-        headlineLarge = headlineLarge.title(),
-        titleLarge = titleLarge.title(),
-        titleMedium = titleMedium.title(),
-        bodyLarge = bodyLarge.text(),
-        bodyMedium = bodyMedium.text(),
-        labelLarge = labelLarge.text(),
+        headlineLarge = title(24),
+        titleLarge = title(18),
+        titleMedium = title(16),
+        bodyLarge = text(14.5),
+        bodyMedium = text(13.5),
+        bodySmall = text(11.5),
+        labelLarge = text(13, FontWeight.Medium),
     )
 }
+
+/** For the app's name, headings and figures. */
+fun title(size: Number) = style(B612, size, FontWeight.Bold).copy(letterSpacing = (-0.02).em)
+
+/** For everything else. */
+fun text(size: Number, weight: FontWeight = FontWeight.Normal) = style(GoogleSansFlex, size, weight)
+
+private fun style(family: FontFamily, size: Number, weight: FontWeight) =
+    TextStyle(fontFamily = family, fontSize = size.toFloat().sp, fontWeight = weight, lineHeight = 1.25.em)
 
 @Composable
 fun OverheadTheme(content: @Composable () -> Unit) {

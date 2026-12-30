@@ -119,7 +119,7 @@ class WatchService : LifecycleService() {
                 check().also { failures = 0 }
             } catch (e: IOException) {
                 Log.w(TAG, "Couldn't get aircraft", e)
-                status.value = "Couldn't get aircraft at ${time()}. Trying again soon."
+                status.value = "Couldn't get aircraft at ${clock(LocalTime.now())}. Trying again soon."
                 // 1, 2, 4 and then 8 minutes, so a service that's struggling isn't made worse.
                 CHECK_EVERY * (1 shl failures++.coerceAtMost(3))
             }
@@ -151,14 +151,11 @@ class WatchService : LifecycleService() {
             return NIGHT_WAIT
         }
 
-        val radius = settings.furthestKm
         // Looks further than it alerts, so that it has seen where a plane came from.
-        val planes = withContext(Dispatchers.IO) { source.planesNear(here, radius + LOOK_FURTHER_KM) }
+        val planes = withContext(Dispatchers.IO) { source.planesNear(here, settings.furthestKm + LOOK_FURTHER_KM) }
         for (sighting in spotter.pick(planes, here, settings, Instant.now())) lifecycleScope.launch { alert(sighting) }
-        val close = planes.filter { distanceKm(here, it.position) <= radius }
-        val count = close.size
-        nearby.value = Nearby(here, close)
-        status.value = "Checked at ${time()}: $count aircraft within $radius km"
+        nearby.value = Nearby(here, spotter.follow(planes, here), LocalTime.now())
+        status.value = null
         return CHECK_EVERY
     }
 
@@ -219,8 +216,6 @@ class WatchService : LifecycleService() {
 
     private fun Location.position() = Position(latitude, longitude)
 
-    private fun time() = LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm a"))
-
     companion object {
         private const val TAG = "Overhead"
         private const val PAUSE = "pause"
@@ -237,7 +232,7 @@ class WatchService : LifecycleService() {
 
         private val status = MutableStateFlow<String?>(null)
 
-        /** What the service last did, for the screen. Null when it isn't running. */
+        /** What's in the way of finding planes, for the screen. Null when nothing is, or when it isn't running. */
         val currentStatus: StateFlow<String?> = status
 
         private val nearby = MutableStateFlow<Nearby?>(null)
@@ -266,6 +261,9 @@ class WatchService : LifecycleService() {
         )
     }
 }
+
+/** Such as 10:42 am. */
+fun clock(time: LocalTime): String = time.format(DateTimeFormatter.ofPattern("h:mm a")).lowercase()
 
 /** Reads a photo at about the size a notification shows it, whatever size it is. */
 private fun decodePhoto(bytes: ByteArray): Bitmap? {

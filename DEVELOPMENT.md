@@ -23,7 +23,10 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 | `AlertText.kt` | The words of an alert |
 | `Alerts.kt` | Notifications |
 | `SettingsStore.kt` | Saves the settings |
-| `MainActivity.kt` | The screen |
+| `MainActivity.kt` | Starts the screen, and asks for permissions |
+| `Layouts.kt` | Lays the screen out for phones, open and half-open Folds, and tablets |
+| `Radar.kt` | The map of the aircraft around you |
+| `Controls.kt` | The rest of what's on the screen, such as switches, sliders and lists |
 | `Release.kt` | Reads the latest release from GitHub, and tells whether it's newer |
 | `Updater.kt`, `UpdateCard.kt` | Downloads and installs a new version, and offers it on the screen |
 | `Theme.kt` | Colours and type |
@@ -130,19 +133,21 @@ How aircraft are told apart, in this order:
 
 Yellow and ink, like the signs at an airport, with aircraft as the shapes you'd see from below.
 
-- **Yellow** (`#FFCC00`) means Overhead is watching, or marks an aircraft. Don't use it for anything else in light mode. In
-  dark mode it's also the colour of buttons and switches.
+- **Yellow** (`#FFCC00`) means that something's on, or marks an aircraft. Don't use it for anything else in light mode. In
+  dark mode it's also the colour of buttons and sliders, and the heading over the map is dark so that it doesn't glare.
 - **Ink** (`#161616`) is for writing and buttons. Everything else is a plain grey.
 - **B612**, made for Airbus cockpit screens, is for titles and figures. **Google Sans Flex** is for the rest.
 - **Shapes:** airliner, light plane, helicopter and military. They point north, and turn to face the way they're flying.
 - **Maps** have you in the middle and north at the top. A solid line is where an aircraft has been and dots are where it's
-  heading.
+  heading. In the app, tap an aircraft to see its course. The faint ones are too far away to alert for.
 - **Alerts:** if there's a destination, the map is the big picture and the airline's logo is in the corner, or the photo if
   there's no logo. If there isn't, the photo is the big picture and the map is in the corner. Android only shows the first
   two lines of the words, so where to look comes first, then height and speed. Before it's opened out there's only room
   for one short line, such as "SW, 20° up, 12 km. 14,325 ft".
-- **Screens** use Material 3 components. When there's room, such as on an open Fold, there are two sides that scroll
-  separately: the map and example alert on the left, and everything else on the right.
+- **Screens** use Material 3 components, and `arranged` in `Layouts.kt` picks how they're laid out. A phone has one column.
+  An open Fold has the map and the closest aircraft on the left and the settings on the right, with the gap on the crease.
+  Half open on a table, it has the map above the crease and the settings below. Tablets get the list, map and settings
+  side by side if they're wide enough. Otherwise the list and settings share a side, or go under the map in portrait.
 
 ## Build it
 
@@ -168,7 +173,7 @@ If you add a screen or a kind of alert that people should know about, add a scre
 
 The aircraft are made up and the place is the middle of Melbourne. Don't use your own location, airlines' logos or
 aircraft photos. The maps can't be drawn there, so they're pictures in `app/src/test/resources/maps`, in OpenFreeMap's
-style. Replace those if the app's map style changes.
+style. Replace those if the app's map style changes. If the map changes size, the test says which picture it needs.
 
 ## Release it
 
