@@ -7,7 +7,7 @@
 
     <TextView
         android:id="@+id/title"
-        style="@android:style/TextAppearance.Material.Notification.Title"
+        style="@style/ConstantText"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
@@ -16,13 +16,12 @@
 
     <TextView
         android:id="@+id/button"
-        style="@android:style/TextAppearance.Material.Notification.Title"
+        style="@style/ConstantText"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
         android:background="@drawable/notification_button"
         android:gravity="center"
         android:minHeight="36dp"
-        android:paddingHorizontal="16dp"
-        android:textColor="?android:attr/colorAccent" />
+        android:paddingHorizontal="16dp" />
 </LinearLayout>

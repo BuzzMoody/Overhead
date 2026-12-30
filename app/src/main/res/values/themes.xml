@@ -3,5 +3,11 @@
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
     </style>
+    <!-- Like the titles of Android's own notifications, in the phone's font. The accent colour can be too dark to read there. -->
+    <style name="ConstantText" parent="android:TextAppearance.DeviceDefault">
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
     <color name="yellow">#FFCC00</color>
 </resources>
