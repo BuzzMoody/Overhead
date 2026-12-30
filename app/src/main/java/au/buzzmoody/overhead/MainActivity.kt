@@ -97,7 +97,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // In case Android stopped it, such as after a permission was taken away and given back.
-        if (SettingsStore.of(this).settings.value.on && Access.of(this).location) WatchService.start(this)
+        val settings = SettingsStore.of(this).settings.value
+        if (settings.paused || settings.on && Access.of(this).location) WatchService.start(this)
     }
 }
 
@@ -154,7 +155,7 @@ private fun MainScreen() {
     }
     val watching = @Composable {
         Watching(settings, status, nearby, enabled = access.location) { on ->
-            store.update { it.copy(on = on) }
+            store.update { it.copy(on = on, paused = false) }
             if (on) WatchService.start(context) else WatchService.stop(context)
         }
     }
@@ -294,6 +295,12 @@ private fun Watching(
             Text(
                 status ?: "Starting",
                 Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        } else if (settings.paused) {
+            Text(
+                "Paused. Turn it on to start again.",
+                Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
                 style = MaterialTheme.typography.bodyLarge,
             )
         }

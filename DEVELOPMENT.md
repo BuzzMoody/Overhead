@@ -39,6 +39,18 @@ gone too, such as after it lands or when there's no connection. Turning off **Wa
 Android clears any alert after 30 minutes, in case the app is stopped and can't. That includes an aircraft that is still
 circling, which won't alert again until it has been away for half an hour.
 
+## Pausing
+
+**Pause** cancels everything the service is doing and releases the wake lock, so there's no location and no checks. The
+service itself stays, idle, only to hold the notification with **Resume**. Bedtime mode and Do Not Disturb can hide ordinary
+notifications from the shade, but leave a running service's there. While paused its type is `specialUse`, not `location`.
+
+`Settings.paused` brings that notification back after a restart. `Settings.on` is what decides whether to watch, and it's
+false while paused.
+
+Android hides a notification's buttons until it's opened out, so `constant.xml` puts one beside the words. Keep the
+**Watching** channel's importance at low: at the minimum, Android only shows one line without the button.
+
 ## Alert sounds
 
 The sounds in `res/raw` were made for Overhead, so they're under the same licence as the code. They last a second at most,

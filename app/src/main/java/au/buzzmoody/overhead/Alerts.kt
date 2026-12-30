@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.VibratorManager
+import android.widget.RemoteViews
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import java.time.Duration
@@ -25,7 +26,7 @@ class Extras(val photo: LoadedPhoto? = null, val map: Background? = null, val lo
 
 class LoadedPhoto(val photo: Photo, val picture: Bitmap)
 
-/** Posts notifications: one for each plane, and the quiet one Android needs while the app is watching. */
+/** Posts notifications: one for each plane, and the quiet one that shows while the app is watching or paused. */
 class Alerts(private val context: Context) {
     private val map = CourseMap(context)
     private val manager = context.getSystemService(NotificationManager::class.java)
@@ -37,8 +38,9 @@ class Alerts(private val context: Context) {
     init {
         manager.createNotificationChannels(
             listOf(
-                NotificationChannel(WATCHING, "Watching", NotificationManager.IMPORTANCE_MIN).apply {
-                    description = "Shows while Overhead is looking for aircraft. You can hide it."
+                // Any lower, and Android would only show one line without the button.
+                NotificationChannel(WATCHING, "Watching", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "Shows while Overhead is looking for aircraft or paused. You can hide it."
                 },
                 NotificationChannel(UPDATES, "Updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "There's a new version of Overhead"
@@ -163,12 +165,31 @@ class Alerts(private val context: Context) {
         return Notification.Action.Builder(null as Icon?, "Photo: ${photo.photographer ?: "hexdb.io"}", open).build()
     }
 
-    fun watching(): Notification = Notification.Builder(context, WATCHING)
-        .setSmallIcon(R.drawable.ic_airliner)
-        .setContentTitle("Watching for aircraft")
-        .setContentIntent(openApp())
-        .setOngoing(true)
-        .build()
+    fun watching(): Notification = constant("Watching for aircraft", null, "Pause", WatchService.pause(context))
+
+    fun paused(title: String = "Paused", text: String = "Not looking for aircraft"): Notification =
+        constant(title, text, "Resume", WatchService.resume(context))
+
+    /**
+     * Android only shows buttons once a notification is opened out, so there's one of our own for before that. The usual one
+     * is still there for watches, and takes over when it's opened out.
+     */
+    private fun constant(title: String, text: String?, button: String, tapped: PendingIntent): Notification {
+        val closed = RemoteViews(context.packageName, R.layout.constant).apply {
+            setTextViewText(R.id.title, title)
+            setTextViewText(R.id.button, button)
+            setOnClickPendingIntent(R.id.button, tapped)
+        }
+        return Notification.Builder(context, WATCHING)
+            .setSmallIcon(R.drawable.ic_airliner)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(openApp())
+            .addAction(Notification.Action.Builder(null as Icon?, button, tapped).build())
+            .setCustomContentView(closed)
+            .setOngoing(true)
+            .build()
+    }
 
     fun updateReady(release: Release) = aboutUpdate("Update available", "Tap to get version ${release.version}")
 

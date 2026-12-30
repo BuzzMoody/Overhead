@@ -32,6 +32,8 @@ shows its notifications.
 - **Stays quieter at night.** Every aircraft counts in daylight. After sunset, only the kinds you pick do: low commercial,
   military and police aircraft.
 - **Keeps itself up to date.** When there's a new version, tap **Update** and the app does the rest.
+- **Pauses when you want.** Tap **Pause** on its quiet notification and everything stops, to save your battery. Tap
+  **Resume** to start again.
 - **Clears up after itself.** An alert goes away once its aircraft is out of range, or after 30 minutes at most.
 
 ## Get started
@@ -44,8 +46,11 @@ You need a phone with Android 15 or later.
 4. Choose **Send an example alert** to see how alerts look. To get them on a watch too, turn on notifications for
    Overhead in your watch's phone app.
 
-While it's watching, Android shows a quiet notification. You can hide it by turning off **Watching** in the app's
-notification settings.
+While it's watching, there's a quiet notification with a **Pause** button. Pausing stops the location, the checks for
+aircraft and new versions, and the alerts. It stays paused, even if your phone restarts, until you tap **Resume** or turn on
+**Watch for aircraft** in the app.
+
+You can hide the notification by turning off **Watching** in the app's notification settings.
 
 To use a sound of your own for alerts, or turn off both sound and vibration, choose **Aircraft** in the same settings.
 
