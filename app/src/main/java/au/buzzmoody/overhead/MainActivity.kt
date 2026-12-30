@@ -134,6 +134,7 @@ private fun MainScreen() {
     val scope = rememberCoroutineScope()
 
     val setup = @Composable {
+        UpdateCard()
         if (!access.location || !access.notifications) {
             Setup("Overhead needs your location to find aircraft near you, and to be able to send notifications.") {
                 ask.launch(

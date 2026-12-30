@@ -32,6 +32,9 @@ class Alerts(private val context: Context) {
                 NotificationChannel(WATCHING, "Watching", NotificationManager.IMPORTANCE_MIN).apply {
                     description = "Shows while Overhead is looking for aircraft. You can hide it."
                 },
+                NotificationChannel(UPDATES, "Updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "There's a new version of Overhead"
+                },
             ),
         )
     }
@@ -96,23 +99,40 @@ class Alerts(private val context: Context) {
     fun watching(): Notification = Notification.Builder(context, WATCHING)
         .setSmallIcon(R.drawable.ic_airliner)
         .setContentTitle("Watching for aircraft")
-        .setContentIntent(
-            PendingIntent.getActivity(
-                context,
-                0,
-                Intent(context, MainActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE,
-            ),
-        )
+        .setContentIntent(openApp())
         .setOngoing(true)
         .build()
+
+    fun updateReady(release: Release) = aboutUpdate("Update available", "Tap to get version ${release.version}")
+
+    /** Updating closes the app, and it may not be able to watch again until it's opened. */
+    fun updated() = aboutUpdate("Overhead is up to date", "Tap to open it")
+
+    private fun aboutUpdate(title: String, text: String) {
+        val notification = Notification.Builder(context, UPDATES)
+            .setSmallIcon(R.drawable.ic_airliner)
+            .setColor(YELLOW)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(openApp())
+            .setAutoCancel(true)
+            // There's nothing to do about it on a watch.
+            .setLocalOnly(true)
+            .build()
+        manager.notify(UPDATE_ID, notification)
+    }
+
+    private fun openApp() =
+        PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
 
     companion object {
         const val WATCHING_ID = 1
         private const val PLANE_ID = 2
+        private const val UPDATE_ID = 3
         private val LONGEST_SHOWN = Duration.ofMinutes(30)
         private const val PLANES = "planes"
         private const val WATCHING = "watching"
+        private const val UPDATES = "updates"
         private const val YELLOW = 0xFFFFCC00.toInt()
         private const val THUMBNAIL_WIDTH = 340
 

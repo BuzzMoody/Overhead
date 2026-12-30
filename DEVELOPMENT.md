@@ -24,9 +24,11 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 | `Alerts.kt` | Notifications |
 | `SettingsStore.kt` | Saves the settings |
 | `MainActivity.kt` | The screen |
+| `Release.kt` | Reads the latest release from GitHub, and tells whether it's newer |
+| `Updater.kt`, `UpdateCard.kt` | Downloads and installs a new version, and offers it on the screen |
 | `Theme.kt` | Colours and type |
 
-`Plane.kt`, `Rules.kt`, `Sky.kt`, `Route.kt`, `RouteBook.kt` and `AlertText.kt` don't use Android, so they can be tested without a phone.
+`Plane.kt`, `Rules.kt`, `Sky.kt`, `Route.kt`, `RouteBook.kt`, `AlertText.kt` and `Release.kt` don't use Android, so they can be tested without a phone.
 
 ## When alerts go away
 
@@ -36,6 +38,22 @@ gone too, such as after it lands or when there's no connection. Turning off **Wa
 
 Android clears any alert after 30 minutes, in case the app is stopped and can't. That includes an aircraft that is still
 circling, which won't alert again until it has been away for half an hour.
+
+## How it updates itself
+
+It asks GitHub for the latest release when it's opened, at most once an hour, and once a day between 9 am and 8 pm while
+it's watching. `Overhead.apk` has to be attached to the release. The app has no key, so this only works while the repository
+is public.
+
+Android checks that an update is Overhead and is signed with the same key, and refuses anything else. It doesn't ask for
+confirmation when an app updates itself, once the app is allowed to install and
+[the update targets a recent enough Android](https://developer.android.com/reference/android/content/pm/PackageInstaller.SessionParams#setRequireUserAction(int)).
+That minimum goes up with each Android version, so keep `targetSdk` current. If Android does ask, the app shows its question.
+
+Updating closes the app. A notification says when it's done, because without the location "all the time" it can't start
+watching again until it's opened.
+
+Debug builds don't look for updates, as a release can't replace them.
 
 ## Where aircraft come from
 
