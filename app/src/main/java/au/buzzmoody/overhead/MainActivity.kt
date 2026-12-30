@@ -15,13 +15,21 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -152,22 +160,25 @@ private fun MainScreen() {
     }
 
     Scaffold { edges ->
-        BoxWithConstraints(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(edges)) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 24.dp), Arrangement.spacedBy(24.dp)) {
-                Header()
-                if (this@BoxWithConstraints.maxWidth >= TWO_COLUMNS) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                        Column(Modifier.weight(1f), Arrangement.spacedBy(24.dp)) {
-                            setup()
-                            watching()
-                            example()
-                        }
-                        Column(Modifier.weight(1f), Arrangement.spacedBy(24.dp)) {
-                            Choices(settings, store::update)
-                            Sources()
-                        }
+        val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(sides)) {
+            if (maxWidth >= TWO_PANES) {
+                Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(24.dp)) {
+                    // Stays put while the other side scrolls, unless it's too tall for the screen.
+                    Pane(edges, Modifier.weight(1f)) {
+                        Header()
+                        setup()
+                        watching()
+                        example()
                     }
-                } else {
+                    Pane(edges, Modifier.weight(1f)) {
+                        Choices(settings, store::update)
+                        Sources()
+                    }
+                }
+            } else {
+                Pane(edges, Modifier.padding(horizontal = 16.dp)) {
+                    Header()
                     setup()
                     watching()
                     Choices(settings, store::update)
@@ -190,7 +201,21 @@ private fun Header() {
 }
 
 /** Such as when the Fold is open. */
-private val TWO_COLUMNS = 600.dp
+private val TWO_PANES = 600.dp
+
+/** Scrolls by itself, and behind the bars at the top and bottom of the screen. */
+@Composable
+private fun Pane(edges: PaddingValues, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .fillMaxHeight()
+            .verticalScroll(rememberScrollState())
+            .padding(top = edges.calculateTopPadding(), bottom = edges.calculateBottomPadding())
+            .padding(vertical = 24.dp),
+        Arrangement.spacedBy(24.dp),
+        content = content,
+    )
+}
 
 private suspend fun sendExample(context: Context, kind: MapKind) {
     val extras = withContext(Dispatchers.IO) {
