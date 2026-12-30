@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -153,7 +154,7 @@ private fun MainScreen() {
     Scaffold { edges ->
         BoxWithConstraints(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(edges)) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 24.dp), Arrangement.spacedBy(24.dp)) {
-                Text("Overhead", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.headlineLarge)
+                Header()
                 if (this@BoxWithConstraints.maxWidth >= TWO_COLUMNS) {
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                         Column(Modifier.weight(1f), Arrangement.spacedBy(24.dp)) {
@@ -175,6 +176,16 @@ private fun MainScreen() {
                 }
             }
         }
+    }
+}
+
+/** The plane is the same colour as the name: white in dark mode, and ink in light mode so that it can be seen. */
+@Composable
+private fun Header() {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Overhead", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
+        // Leans the same way as the one in the README's banner.
+        Icon(painterResource(R.drawable.ic_airliner), contentDescription = null, Modifier.size(40.dp).rotate(-52f))
     }
 }
 
