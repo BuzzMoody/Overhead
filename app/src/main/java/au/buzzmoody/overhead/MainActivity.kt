@@ -67,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -337,7 +338,8 @@ private fun NearbyMap(nearby: Nearby?, settings: Settings) {
 
 private const val FURTHEST_KM = 100
 private val MAPS = listOf(MapKind.STREETS to "Streets", MapKind.SATELLITE to "Satellite")
-private val SOUNDS = listOf(AlertSound.GLASS to "Glass", AlertSound.CABIN_CHIME to "Cabin Chime")
+private val SOUNDS =
+    listOf(AlertSound.GLASS to "Glass", AlertSound.CABIN_CHIME to "Cabin Chime", AlertSound.VIBRATE to "Vibrate")
 
 @Composable
 private fun Choices(settings: Settings, update: ((Settings) -> Settings) -> Unit) {
@@ -368,16 +370,23 @@ private fun Choices(settings: Settings, update: ((Settings) -> Settings) -> Unit
 
 @Composable
 private fun <T> OneOf(options: List<Pair<T, String>>, chosen: T, onChoose: (T) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        options.forEachIndexed { i, (option, label) ->
-            SegmentedButton(
-                selected = option == chosen,
-                onClick = { onChoose(option) },
-                shape = SegmentedButtonDefaults.itemShape(i, options.size),
-            ) { Text(label) }
+    BoxWithConstraints {
+        // On a narrow phone or with large text, a tick would push the longest label out of its button.
+        val tick = maxWidth / options.size >= ROOM_FOR_TICK * LocalDensity.current.fontScale
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            options.forEachIndexed { i, (option, label) ->
+                SegmentedButton(
+                    selected = option == chosen,
+                    onClick = { onChoose(option) },
+                    shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                    icon = { if (tick) SegmentedButtonDefaults.Icon(option == chosen) },
+                ) { Text(label) }
+            }
         }
     }
 }
+
+private val ROOM_FOR_TICK = 120.dp
 
 /** One row, which opens the credits for everything the app uses. */
 @OptIn(ExperimentalMaterial3Api::class)

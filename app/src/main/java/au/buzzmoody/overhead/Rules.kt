@@ -6,8 +6,8 @@ import java.time.Instant
 /** What to draw behind the planes. */
 enum class MapKind { STREETS, SATELLITE }
 
-/** What an alert sounds like. */
-enum class AlertSound { GLASS, CABIN_CHIME }
+/** What an alert sounds like, or a quick vibration with no sound. */
+enum class AlertSound { GLASS, CABIN_CHIME, VIBRATE }
 
 data class Settings(
     val on: Boolean = false,
