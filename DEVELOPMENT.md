@@ -39,6 +39,14 @@ gone too, such as after it lands or when there's no connection. Turning off **Wa
 Android clears any alert after 30 minutes, in case the app is stopped and can't. That includes an aircraft that is still
 circling, which won't alert again until it has been away for half an hour.
 
+## Pausing
+
+**Pause** turns watching off and stops the service, so there's no location, no wake lock and no checks. An ordinary
+notification takes the place of the service's, and nothing has to run to show it. **Resume** starts the service again.
+
+`Settings.paused` only remembers to keep that notification, such as after a restart. `Settings.on` is what decides whether
+to watch, and it's false while paused.
+
 ## Alert sounds
 
 The sounds in `res/raw` were made for Overhead, so they're under the same licence as the code. They last a second at most,

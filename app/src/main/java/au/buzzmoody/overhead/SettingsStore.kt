@@ -12,6 +12,7 @@ class SettingsStore private constructor(context: Context) {
         Settings().let {
             Settings(
                 on = saved.getBoolean("on", it.on),
+                paused = saved.getBoolean("paused", it.paused),
                 lowKm = saved.getInt("lowKm", it.lowKm),
                 highKm = saved.getInt("highKm", it.highKm),
                 nightLowCommercial = saved.getBoolean("nightLowCommercial", it.nightLowCommercial),
@@ -29,6 +30,7 @@ class SettingsStore private constructor(context: Context) {
         state.value = new
         saved.edit {
             putBoolean("on", new.on)
+            putBoolean("paused", new.paused)
             putInt("lowKm", new.lowKm)
             putInt("highKm", new.highKm)
             putBoolean("nightLowCommercial", new.nightLowCommercial)

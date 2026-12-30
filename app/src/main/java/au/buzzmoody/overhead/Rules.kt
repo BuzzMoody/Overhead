@@ -11,6 +11,8 @@ enum class AlertSound { GLASS, CABIN_CHIME }
 
 data class Settings(
     val on: Boolean = false,
+    /** It was turned off with Pause, so the notification stays to turn it on again. Never true while it's [on]. */
+    val paused: Boolean = false,
     val lowKm: Int = 10,
     val highKm: Int = 30,
     val nightLowCommercial: Boolean = true,

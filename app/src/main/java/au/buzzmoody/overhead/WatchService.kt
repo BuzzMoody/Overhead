@@ -2,6 +2,7 @@ package au.buzzmoody.overhead
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -57,15 +58,21 @@ class WatchService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        if (intent?.action == PAUSE) {
+            pause()
+            return START_NOT_STICKY
+        }
         try {
             startForeground(Alerts.WATCHING_ID, alerts.watching(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         } catch (e: SecurityException) {
             // Android refuses if the app may no longer use the location.
             Log.w(TAG, "Couldn't start", e)
             status.value = "Stopped: Overhead needs your location all the time"
+            if (intent?.action == RESUME) alerts.showPaused("Overhead needs your location. Tap to open it.")
             stopSelf()
             return START_NOT_STICKY
         }
+        if (intent?.action == RESUME) store.update { it.copy(on = true, paused = false) }
         if (watching == null) {
             @SuppressLint("WakelockTimeout") // Released in onDestroy.
             wakeLock.acquire()
@@ -74,6 +81,15 @@ class WatchService : LifecycleService() {
             watching = lifecycleScope.launch { watch() }
         }
         return START_STICKY
+    }
+
+    /** Stops everything, and leaves a notification to start again with. */
+    private fun pause() {
+        store.update { it.copy(on = false, paused = true) }
+        // Otherwise the notification would go when the service does.
+        stopForeground(STOP_FOREGROUND_DETACH)
+        alerts.showPaused()
+        stopSelf()
     }
 
     override fun onDestroy() {
@@ -195,6 +211,8 @@ class WatchService : LifecycleService() {
 
     companion object {
         private const val TAG = "Overhead"
+        private const val PAUSE = "pause"
+        private const val RESUME = "resume"
         private val CHECK_EVERY = 1.minutes
         private val NIGHT_WAIT = 5.minutes
         private val FRESH_FOR = 2.minutes
@@ -222,6 +240,18 @@ class WatchService : LifecycleService() {
         fun stop(context: Context) {
             context.stopService(Intent(context, WatchService::class.java))
         }
+
+        /** For the buttons on the notification. Android lets a service start in the background when one is tapped. */
+        fun pause(context: Context): PendingIntent = tapped(context, PAUSE)
+
+        fun resume(context: Context): PendingIntent = tapped(context, RESUME)
+
+        private fun tapped(context: Context, action: String) = PendingIntent.getService(
+            context,
+            0,
+            Intent(context, WatchService::class.java).setAction(action),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 }
 
@@ -242,8 +272,11 @@ class RestartReceiver : BroadcastReceiver() {
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED && Updater.of(context).takeFinished()) {
             Alerts(context).updated()
         }
+        val settings = SettingsStore.of(context).settings.value
+        // Stays paused, but the notification has gone.
+        if (settings.paused) Alerts(context).showPaused()
         val allowed = context.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
-        if (allowed && SettingsStore.of(context).settings.value.on) WatchService.start(context)
+        if (allowed && settings.on) WatchService.start(context)
     }
 }

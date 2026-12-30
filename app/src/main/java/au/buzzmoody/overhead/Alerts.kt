@@ -22,7 +22,7 @@ class Extras(val photo: LoadedPhoto? = null, val map: Background? = null, val lo
 
 class LoadedPhoto(val photo: Photo, val picture: Bitmap)
 
-/** Posts notifications: one for each plane, and the quiet one Android needs while the app is watching. */
+/** Posts notifications: one for each plane, and the quiet one that shows while the app is watching or paused. */
 class Alerts(private val context: Context) {
     private val map = CourseMap(context)
     private val manager = context.getSystemService(NotificationManager::class.java)
@@ -35,7 +35,7 @@ class Alerts(private val context: Context) {
         manager.createNotificationChannels(
             listOf(
                 NotificationChannel(WATCHING, "Watching", NotificationManager.IMPORTANCE_MIN).apply {
-                    description = "Shows while Overhead is looking for aircraft. You can hide it."
+                    description = "Shows while Overhead is looking for aircraft or paused. You can hide it."
                 },
                 NotificationChannel(UPDATES, "Updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "There's a new version of Overhead"
@@ -143,12 +143,21 @@ class Alerts(private val context: Context) {
         return Notification.Action.Builder(null as Icon?, "Photo: ${photo.photographer ?: "hexdb.io"}", open).build()
     }
 
-    fun watching(): Notification = Notification.Builder(context, WATCHING)
-        .setSmallIcon(R.drawable.ic_airliner)
-        .setContentTitle("Watching for aircraft")
-        .setContentIntent(openApp())
-        .setOngoing(true)
-        .build()
+    fun watching(): Notification = constant("Watching for aircraft", null, "Pause", WatchService.pause(context))
+
+    /** Takes the place of the one for watching. It's only a notification, so nothing has to run to show it. */
+    fun showPaused(text: String = "Not looking for aircraft") =
+        manager.notify(WATCHING_ID, constant("Paused", text, "Resume", WatchService.resume(context)))
+
+    private fun constant(title: String, text: String?, button: String, tapped: PendingIntent): Notification =
+        Notification.Builder(context, WATCHING)
+            .setSmallIcon(R.drawable.ic_airliner)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(openApp())
+            .addAction(Notification.Action.Builder(null as Icon?, button, tapped).build())
+            .setOngoing(true)
+            .build()
 
     fun updateReady(release: Release) = aboutUpdate("Update available", "Tap to get version ${release.version}")
 
