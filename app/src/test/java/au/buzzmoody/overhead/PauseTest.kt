@@ -5,6 +5,8 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
+import android.graphics.Color
+import android.view.ContextThemeWrapper
 import android.widget.FrameLayout
 import android.widget.TextView
 import org.junit.Assert.assertEquals
@@ -66,6 +68,20 @@ class PauseTest {
         val button = closed.findViewById<TextView>(R.id.button)
         assertEquals("Pause", button.text.toString())
         assertTrue(button.hasOnClickListeners())
+    }
+
+    @Test
+    fun `the words can be read in light mode`() = words().forEach { assertTrue(Color.luminance(it) < 0.1) }
+
+    @Test
+    @Config(qualifiers = "night")
+    fun `the words can be read in dark mode`() = words().forEach { assertTrue(Color.luminance(it) > 0.7) }
+
+    /** Their colours, in the light theme that Android gives them whichever mode the phone is in. */
+    private fun words(): List<Int> {
+        val context = ContextThemeWrapper(app, android.R.style.Theme_DeviceDefault_Light_DarkActionBar)
+        val closed = Alerts(app).watching().contentView.apply(context, FrameLayout(context))
+        return listOf(R.id.title, R.id.button).map { closed.findViewById<TextView>(it).currentTextColor }
     }
 
     @Test
