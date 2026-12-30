@@ -1,6 +1,6 @@
 # Contributing to Overhead
 
-This repository is private, so only people who have been given access can see it.
+Anyone can see this repository, including its issues and pull requests.
 
 ## Report a problem or suggest a feature
 
