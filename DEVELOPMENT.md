@@ -60,6 +60,9 @@ Android keeps a notification channel's sound for as long as the channel exists, 
 choosing another sound replaces the channel, which also clears any alerts that are showing. Replacing a file changes the
 sound for everyone who uses it, but don't rename one: phones that use it would have no sound.
 
+**Vibrate** is a channel with no sound and one buzz. Whether it does anything is still up to the phone: Android doesn't
+vibrate if vibration is turned off, or for alerts that Do Not Disturb or Bedtime mode holds back.
+
 ## How it updates itself
 
 It asks GitHub for the latest release when it's opened, at most once an hour, and once a day between 9 am and 8 pm while

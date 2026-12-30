@@ -11,6 +11,9 @@ import android.graphics.drawable.Icon
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.VibratorManager
 import android.widget.RemoteViews
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
@@ -47,16 +50,30 @@ class Alerts(private val context: Context) {
         if (aircraftChannel() == null) {
             val old = manager.getNotificationChannel(BEFORE_SOUNDS)
             val chosen = SettingsStore.of(context).settings.value.sound
-            replace(old, if (old?.hasUserSetSound() == true) old.sound else chosen.uri())
+            if (old?.hasUserSetSound() == true) replace(old, old.sound, old.shouldVibrate()) else use(chosen, old)
         }
     }
 
-    /** Plays the [sound] too, so that you know what you've chosen. */
+    /** Plays the [sound] too, or vibrates, so that you know what you've chosen. */
     fun choose(sound: AlertSound) {
-        val uri = sound.uri()
+        val vibrate = sound == AlertSound.VIBRATE
         val old = aircraftChannel()
-        if (old?.sound != uri) replace(old, uri)
-        RingtoneManager.getRingtone(context, uri)?.apply { audioAttributes = soundUse }?.play()
+        if (old == null || old.sound != sound.uri() || vibrate && !old.shouldVibrate()) use(sound, old)
+        if (vibrate) {
+            context.getSystemService(VibratorManager::class.java).defaultVibrator.vibrate(
+                VibrationEffect.createWaveform(QUICK, -1),
+                VibrationAttributes.createForUsage(VibrationAttributes.USAGE_NOTIFICATION),
+            )
+        } else {
+            RingtoneManager.getRingtone(context, sound.uri())?.apply { audioAttributes = soundUse }?.play()
+        }
+    }
+
+    /** A sound only vibrates too if that was turned on in Android's settings, and not because of [AlertSound.VIBRATE]. */
+    private fun use(sound: AlertSound, old: NotificationChannel?) = if (sound == AlertSound.VIBRATE) {
+        replace(old, sound = null, vibrate = true, QUICK)
+    } else {
+        replace(old, sound.uri(), old?.shouldVibrate() == true && !old.vibrationPattern.contentEquals(QUICK))
     }
 
     private fun aircraftChannel() = manager.notificationChannels.find { it.id.startsWith(AIRCRAFT) }
@@ -65,23 +82,26 @@ class Alerts(private val context: Context) {
      * Android doesn't let an app change a channel's sound, so it takes a new channel. It keeps what was chosen in Android's
      * settings for the [old] one. Its ID has to be new, as Android brings a deleted channel back just as it was.
      */
-    private fun replace(old: NotificationChannel?, sound: Uri?) {
+    private fun replace(old: NotificationChannel?, sound: Uri?, vibrate: Boolean, pattern: LongArray? = null) {
         val importance = old?.importance ?: NotificationManager.IMPORTANCE_HIGH
         manager.createNotificationChannel(
             NotificationChannel(AIRCRAFT + UUID.randomUUID(), "Aircraft", importance).apply {
                 description = "An aircraft is close enough to see"
                 setSound(sound, soundUse)
-                if (old != null) enableVibration(old.shouldVibrate())
+                // Setting a pattern also turns vibration on or off.
+                vibrationPattern = pattern
+                enableVibration(vibrate)
             },
         )
         if (old != null) manager.deleteNotificationChannel(old.id)
     }
 
     /** By name, as Android remembers it and the number can be different in the next version. */
-    private fun AlertSound.uri(): Uri {
+    private fun AlertSound.uri(): Uri? {
         val file = when (this) {
             AlertSound.GLASS -> R.raw.glass
             AlertSound.CABIN_CHIME -> R.raw.cabin_chime
+            AlertSound.VIBRATE -> return null
         }
         val name = with(context.resources) { "${getResourceTypeName(file)}/${getResourceEntryName(file)}" }
         return "android.resource://${context.packageName}/$name".toUri()
@@ -204,6 +224,8 @@ class Alerts(private val context: Context) {
         private const val BEFORE_SOUNDS = "planes"
         private const val WATCHING = "watching"
         private const val UPDATES = "updates"
+        /** Milliseconds: no wait, then one short buzz. */
+        private val QUICK = longArrayOf(0, 120)
         private const val YELLOW = 0xFFFFCC00.toInt()
         private const val THUMBNAIL_WIDTH = 340
 
