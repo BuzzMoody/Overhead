@@ -3,6 +3,17 @@
 An Android app that tells you when an aircraft is close enough to see, on your phone and any watch that
 shows its notifications.
 
+<p align="center">
+  <img src=".github/screenshots/alert.png" width="48%" alt="An alert for a Boeing 737-800 to Perth, which says to look west and shows its course on a map">
+  <img src=".github/screenshots/open-fold.png" width="48%" alt="Overhead on an open foldable phone, with a map of the aircraft around you on the left and the settings on the right">
+</p>
+<p align="center">
+  <img src=".github/screenshots/phone.png" width="32%" alt="Overhead on a phone, with the map above the settings">
+  <img src=".github/screenshots/phone-dark.png" width="32%" alt="The same screen in dark mode">
+</p>
+<p align="center"><sub>Simulated, with made-up aircraft. Maps © OpenMapTiles, data from
+<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</sub></p>
+
 ## What it does
 
 - **Tells you where to look.** Each alert starts with the direction, how far up and how far away, then says what kind of

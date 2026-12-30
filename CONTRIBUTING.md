@@ -30,6 +30,8 @@ For anything bigger than a small fix, please suggest it first.
 3. Add tests for anything that could go wrong without being noticed.
 4. Run `./gradlew lintDebug testDebugUnitTest`.
 5. If you changed something people will notice, update the README.
+6. If you changed how anything looks, [draw the README's screenshots again](DEVELOPMENT.md#screenshots) in the same pull
+   request. The checks fail if they're out of date.
 
 ### Open a pull request
 
