@@ -36,18 +36,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -360,10 +365,34 @@ private fun Choices(settings: Settings, update: ((Settings) -> Settings) -> Unit
     }
 }
 
+/** One row, which opens the credits for everything the app uses. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Sources() {
+    var open by rememberSaveable { mutableStateOf(false) }
+    SegmentedListItem(
+        onClick = { open = true },
+        shapes = ListItemDefaults.segmentedShapes(0, 1),
+        colors = rowColours(),
+        trailingContent = { Icon(painterResource(R.drawable.ic_next), contentDescription = null) },
+    ) { Text(SOURCES_HEADING) }
+    if (open) {
+        ModalBottomSheet(
+            onDismissRequest = { open = false },
+            sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+                SourceList()
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceList() {
     val links = LocalUriHandler.current
-    Group("Where it comes from") {
+    Group(SOURCES_HEADING) {
         SOURCES.forEachIndexed { i, (what, who, address) ->
             SegmentedListItem(
                 onClick = { links.openUri(address) },
@@ -375,6 +404,8 @@ private fun Sources() {
         }
     }
 }
+
+private const val SOURCES_HEADING = "Where it comes from"
 
 private val SOURCES = listOf(
     Triple("Aircraft", "adsb.fi", "https://adsb.fi"),
