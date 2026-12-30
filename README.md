@@ -27,6 +27,7 @@ shows its notifications.
 - **Links to the flight.** Tap an alert to open that aircraft on [ADS-B Exchange](https://globe.adsbexchange.com/).
 - **Lets you choose how close.** Low aircraft, under 10,000 ft, count within 10 km, and higher ones within 30 km. You can
   change both, up to 100 km.
+- **Sounds calm.** Alerts have their own short, soft sound: Glass or Cabin Chime, whichever you choose.
 - **Stays quieter at night.** Every aircraft counts in daylight. After sunset, only the kinds you pick do: low commercial,
   military and police aircraft.
 - **Keeps itself up to date.** When there's a new version, tap **Update** and the app does the rest.
@@ -44,6 +45,8 @@ You need a phone with Android 15 or later.
 
 While it's watching, Android shows a quiet notification. You can hide it by turning off **Watching** in the app's
 notification settings.
+
+To use a sound of your own for alerts, or none, choose **Aircraft** in the same settings.
 
 ### Updates
 

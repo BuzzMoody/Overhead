@@ -337,18 +337,18 @@ private fun NearbyMap(nearby: Nearby?, settings: Settings) {
 
 private const val FURTHEST_KM = 100
 private val MAPS = listOf(MapKind.STREETS to "Streets", MapKind.SATELLITE to "Satellite")
+private val SOUNDS = listOf(AlertSound.GLASS to "Glass", AlertSound.CABIN_CHIME to "Cabin Chime")
 
 @Composable
 private fun Choices(settings: Settings, update: ((Settings) -> Settings) -> Unit) {
+    val context = LocalContext.current
     Group("Map") {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            MAPS.forEachIndexed { i, (kind, label) ->
-                SegmentedButton(
-                    selected = settings.map == kind,
-                    onClick = { update { it.copy(map = kind) } },
-                    shape = SegmentedButtonDefaults.itemShape(i, MAPS.size),
-                ) { Text(label) }
-            }
+        OneOf(MAPS, settings.map) { map -> update { it.copy(map = map) } }
+    }
+    Group("Alert sound") {
+        OneOf(SOUNDS, settings.sound) { sound ->
+            update { it.copy(sound = sound) }
+            Alerts(context.applicationContext).choose(sound)
         }
     }
     Group("How close") {
@@ -363,6 +363,19 @@ private fun Choices(settings: Settings, update: ((Settings) -> Settings) -> Unit
         }
         Toggle(1, "Military", Shape.MILITARY, settings.nightMilitary) { on -> update { it.copy(nightMilitary = on) } }
         Toggle(2, "Police", Shape.HELICOPTER, settings.nightPolice) { on -> update { it.copy(nightPolice = on) } }
+    }
+}
+
+@Composable
+private fun <T> OneOf(options: List<Pair<T, String>>, chosen: T, onChoose: (T) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        options.forEachIndexed { i, (option, label) ->
+            SegmentedButton(
+                selected = option == chosen,
+                onClick = { onChoose(option) },
+                shape = SegmentedButtonDefaults.itemShape(i, options.size),
+            ) { Text(label) }
+        }
     }
 }
 

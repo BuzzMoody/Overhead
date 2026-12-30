@@ -8,10 +8,14 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import java.time.Duration
 import java.time.Instant
+import java.util.UUID
 
 /** What an alert can go without: a photo, the map behind the course and the airline's logo. */
 class Extras(val photo: LoadedPhoto? = null, val map: Background? = null, val logo: Bitmap? = null)
@@ -22,13 +26,14 @@ class LoadedPhoto(val photo: Photo, val picture: Bitmap)
 class Alerts(private val context: Context) {
     private val map = CourseMap(context)
     private val manager = context.getSystemService(NotificationManager::class.java)
+    private val soundUse = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
 
     init {
         manager.createNotificationChannels(
             listOf(
-                NotificationChannel(PLANES, "Aircraft", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "An aircraft is close enough to see"
-                },
                 NotificationChannel(WATCHING, "Watching", NotificationManager.IMPORTANCE_MIN).apply {
                     description = "Shows while Overhead is looking for aircraft. You can hide it."
                 },
@@ -37,6 +42,47 @@ class Alerts(private val context: Context) {
                 },
             ),
         )
+        if (aircraftChannel() == null) {
+            val old = manager.getNotificationChannel(BEFORE_SOUNDS)
+            val chosen = SettingsStore.of(context).settings.value.sound
+            replace(old, if (old?.hasUserSetSound() == true) old.sound else chosen.uri())
+        }
+    }
+
+    /** Plays the [sound] too, so that you know what you've chosen. */
+    fun choose(sound: AlertSound) {
+        val uri = sound.uri()
+        val old = aircraftChannel()
+        if (old?.sound != uri) replace(old, uri)
+        RingtoneManager.getRingtone(context, uri)?.apply { audioAttributes = soundUse }?.play()
+    }
+
+    private fun aircraftChannel() = manager.notificationChannels.find { it.id.startsWith(AIRCRAFT) }
+
+    /**
+     * Android doesn't let an app change a channel's sound, so it takes a new channel. It keeps what was chosen in Android's
+     * settings for the [old] one. Its ID has to be new, as Android brings a deleted channel back just as it was.
+     */
+    private fun replace(old: NotificationChannel?, sound: Uri?) {
+        val importance = old?.importance ?: NotificationManager.IMPORTANCE_HIGH
+        manager.createNotificationChannel(
+            NotificationChannel(AIRCRAFT + UUID.randomUUID(), "Aircraft", importance).apply {
+                description = "An aircraft is close enough to see"
+                setSound(sound, soundUse)
+                if (old != null) enableVibration(old.shouldVibrate())
+            },
+        )
+        if (old != null) manager.deleteNotificationChannel(old.id)
+    }
+
+    /** By name, as Android remembers it and the number can be different in the next version. */
+    private fun AlertSound.uri(): Uri {
+        val file = when (this) {
+            AlertSound.GLASS -> R.raw.glass
+            AlertSound.CABIN_CHIME -> R.raw.cabin_chime
+        }
+        val name = with(context.resources) { "${getResourceTypeName(file)}/${getResourceEntryName(file)}" }
+        return "android.resource://${context.packageName}/$name".toUri()
     }
 
     /**
@@ -44,6 +90,7 @@ class Alerts(private val context: Context) {
      * there's no logo. Otherwise, the photo gets the big space and the map the corner.
      */
     fun show(sighting: Sighting, extras: Extras = Extras(), now: Instant = Instant.now()) {
+        val channel = aircraftChannel() ?: return
         val text = sighting.toText()
         val night = !isDaytime(now, sighting.from)
         val open = PendingIntent.getActivity(
@@ -60,7 +107,7 @@ class Alerts(private val context: Context) {
             .setSummaryText(text.full)
         // The big map would only be repeated in the corner.
         if (bigPhoto == null && corner == null) style.bigLargeIcon(null as Icon?)
-        val notification = Notification.Builder(context, PLANES)
+        val notification = Notification.Builder(context, channel.id)
             .setSmallIcon(sighting.plane.shape.icon)
             .setColor(YELLOW)
             .setContentTitle(text.title)
@@ -130,7 +177,10 @@ class Alerts(private val context: Context) {
         private const val PLANE_ID = 2
         private const val UPDATE_ID = 3
         private val LONGEST_SHOWN = Duration.ofMinutes(30)
-        private const val PLANES = "planes"
+        private const val AIRCRAFT = "aircraft-"
+
+        /** The channel from before the app had its own sounds. */
+        private const val BEFORE_SOUNDS = "planes"
         private const val WATCHING = "watching"
         private const val UPDATES = "updates"
         private const val YELLOW = 0xFFFFCC00.toInt()
