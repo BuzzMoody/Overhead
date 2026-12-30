@@ -2,9 +2,8 @@
 
 ## Report a security problem
 
-GitHub's private reporting form only works on public repositories. While this one is private, open
-[an issue](https://github.com/BuzzMoody/Overhead/issues/new?template=problem.yml), which only people with access can
-see. Say:
+Please don't open an issue, because anyone can read those. Use
+[GitHub's private form](https://github.com/BuzzMoody/Overhead/security/advisories/new) instead, and say:
 
 - what the problem is, and which part of Overhead it's in
 - how to make it happen, step by step
