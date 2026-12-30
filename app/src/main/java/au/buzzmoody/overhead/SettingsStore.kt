@@ -18,6 +18,7 @@ class SettingsStore private constructor(context: Context) {
                 nightMilitary = saved.getBoolean("nightMilitary", it.nightMilitary),
                 nightPolice = saved.getBoolean("nightPolice", it.nightPolice),
                 map = MapKind.entries.find { kind -> kind.name == saved.getString("map", null) } ?: it.map,
+                sound = AlertSound.entries.find { sound -> sound.name == saved.getString("sound", null) } ?: it.sound,
             )
         },
     )
@@ -34,6 +35,7 @@ class SettingsStore private constructor(context: Context) {
             putBoolean("nightMilitary", new.nightMilitary)
             putBoolean("nightPolice", new.nightPolice)
             putString("map", new.map.name)
+            putString("sound", new.sound.name)
         }
     }
 

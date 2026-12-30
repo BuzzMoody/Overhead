@@ -39,13 +39,14 @@ gone too, such as after it lands or when there's no connection. Turning off **Wa
 Android clears any alert after 30 minutes, in case the app is stopped and can't. That includes an aircraft that is still
 circling, which won't alert again until it has been away for half an hour.
 
-## The alert sound
+## Alert sounds
 
-`res/raw/aircraft.ogg` was made for Overhead, so it's under the same licence as the code. It's under a second long, starts
-softly and has no harsh high notes, because it can play many times a day.
+The sounds in `res/raw` were made for Overhead, so they're under the same licence as the code. They last a second at most,
+start softly and have no harsh high notes, because they can play many times a day.
 
-Android keeps a notification channel's sound for as long as the channel exists. To change the sound, replace the file and
-keep its name. Changing anything else about the channel needs a new one: see `aircraftChannel` in `Alerts.kt`.
+Android keeps a notification channel's sound for as long as the channel exists, and remembers the sound by its file name. So
+choosing another sound replaces the channel, which also clears any alerts that are showing. Replacing a file changes the
+sound for everyone who uses it, but don't rename one: phones that use it would have no sound.
 
 ## How it updates itself
 

@@ -17,14 +17,26 @@ import org.robolectric.annotation.Config
 class AlertsTest {
     private val app: Application = RuntimeEnvironment.getApplication()
     private val manager = app.getSystemService(NotificationManager::class.java)
-    private val chime = "android.resource://${app.packageName}/raw/aircraft"
+    private val channel get() = manager.notificationChannels.single { it.name == "Aircraft" }
+
+    private fun file(name: String) = "android.resource://${app.packageName}/raw/$name"
 
     @Test
-    fun `aircraft have their own sound`() {
+    fun `alerts sound like glass until you choose`() {
         Alerts(app)
-        val channel = manager.getNotificationChannel("aircraft")
-        assertEquals(chime, channel.sound.toString())
+        assertEquals(file("glass"), channel.sound.toString())
         assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+    }
+
+    @Test
+    fun `choosing a sound changes it for alerts that are already set up`() {
+        val watching = Alerts(app)
+        Alerts(app).choose(AlertSound.CABIN_CHIME)
+        assertEquals(file("cabin_chime"), channel.sound.toString())
+        watching.show(Alerts.EXAMPLE)
+        assertEquals(channel.id, manager.activeNotifications.single().notification.channelId)
+        Alerts(app).choose(AlertSound.GLASS)
+        assertEquals(file("glass"), channel.sound.toString())
     }
 
     @Test
@@ -33,8 +45,7 @@ class AlertsTest {
             NotificationChannel("planes", "Aircraft", NotificationManager.IMPORTANCE_LOW).apply { enableVibration(true) },
         )
         Alerts(app)
-        val channel = manager.getNotificationChannel("aircraft")
-        assertEquals(chime, channel.sound.toString())
+        assertEquals(file("glass"), channel.sound.toString())
         assertEquals(NotificationManager.IMPORTANCE_LOW, channel.importance)
         assertTrue(channel.shouldVibrate())
         assertNull(manager.getNotificationChannel("planes"))
