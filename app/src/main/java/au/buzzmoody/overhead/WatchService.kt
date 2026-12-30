@@ -68,7 +68,7 @@ class WatchService : LifecycleService() {
             // Android refuses if the app may no longer use the location.
             Log.w(TAG, "Couldn't start", e)
             status.value = "Stopped: Overhead needs your location all the time"
-            if (intent?.action == RESUME) alerts.showPaused("Overhead needs your location. Tap to open it.")
+            if (intent?.action == RESUME) alerts.showPaused("Needs your location", "Tap to open Overhead")
             stopSelf()
             return START_NOT_STICKY
         }

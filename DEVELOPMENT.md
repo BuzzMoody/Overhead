@@ -47,6 +47,9 @@ notification takes the place of the service's, and nothing has to run to show it
 `Settings.paused` only remembers to keep that notification, such as after a restart. `Settings.on` is what decides whether
 to watch, and it's false while paused.
 
+Android hides a notification's buttons until it's opened out, so `constant.xml` puts one beside the words. Keep the
+**Watching** channel's importance at low: at the minimum, Android only shows one line without the button.
+
 ## Alert sounds
 
 The sounds in `res/raw` were made for Overhead, so they're under the same licence as the code. They last a second at most,
