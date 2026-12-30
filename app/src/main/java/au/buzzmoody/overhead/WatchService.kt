@@ -96,8 +96,17 @@ class WatchService : LifecycleService() {
                 CHECK_EVERY * (1 shl failures++.coerceAtMost(3))
             }
             spotter.takeGone(Instant.now()).forEach(alerts::clear)
+            lifecycleScope.launch { lookForUpdate() }
             delay(wait)
         }
+    }
+
+    /** Once a day, at a time when a notification won't wake you. */
+    private suspend fun lookForUpdate() {
+        if (LocalTime.now().hour !in AWAKE) return
+        val updater = Updater.of(this)
+        updater.check(every = Updater.DAILY)
+        updater.takeUnannounced()?.let(alerts::updateReady)
     }
 
     /** Checks once, and says how long to wait before the next one. */
@@ -190,6 +199,7 @@ class WatchService : LifecycleService() {
         private val NIGHT_WAIT = 5.minutes
         private val FRESH_FOR = 2.minutes
         private val USABLE_FOR = 30.minutes
+        private val AWAKE = 9..19
         private const val LOOK_FURTHER_KM = 30
         private const val LARGEST_PHOTO = 5_000_000
         private val FIND_TIMEOUT = 6.seconds
@@ -229,6 +239,9 @@ private const val PHOTO_WIDTH = 800
 class RestartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED && Updater.of(context).takeFinished()) {
+            Alerts(context).updated()
+        }
         val allowed = context.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
         if (allowed && SettingsStore.of(context).settings.value.on) WatchService.start(context)

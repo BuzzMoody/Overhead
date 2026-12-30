@@ -29,6 +29,7 @@ shows its notifications.
   change both, up to 100 km.
 - **Stays quieter at night.** Every aircraft counts in daylight. After sunset, only the kinds you pick do: low commercial,
   military and police aircraft.
+- **Keeps itself up to date.** When there's a new version, tap **Update** and the app does the rest.
 - **Clears up after itself.** An alert goes away once its aircraft is out of range, or after 30 minutes at most.
 
 ## Get started
@@ -44,6 +45,12 @@ You need a phone with Android 15 or later.
 While it's watching, Android shows a quiet notification. You can hide it by turning off **Watching** in the app's
 notification settings.
 
+### Updates
+
+Overhead looks for a new version when you open it, and once a day while it's watching. When there is one, you get a
+notification, and an **Update** button at the top of the app. The first time, Android opens its settings: turn on the switch
+for Overhead, then go back. After that, it's one tap. The app closes when it's done, so open it again.
+
 ## What's next
 
 - Tuning the distances, repeat alerts and battery use.
@@ -52,9 +59,9 @@ notification settings.
 
 Overhead sends your position, rounded to about 1 km, to [adsb.fi](https://adsb.fi), which supplies the aircraft. To
 find photos and destinations, it also asks [hexdb.io](https://hexdb.io) about each aircraft it alerts you to, and GitHub for
-that airline's routes and logo. Some photos load from Planespotters.net. Maps come from
-[OpenFreeMap](https://openfreemap.org), and satellite pictures from [EOX](https://cloudless.eox.at). They can tell roughly
-which area you're in from the parts of the map that are fetched. Nothing else leaves your phone.
+that airline's routes and logo. It asks GitHub for new versions of the app as well. Some photos load from Planespotters.net.
+Maps come from [OpenFreeMap](https://openfreemap.org), and satellite pictures from [EOX](https://cloudless.eox.at).
+They can tell roughly which area you're in from the parts of the map that are fetched. Nothing else leaves your phone.
 
 ## Help
 
