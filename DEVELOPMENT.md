@@ -109,6 +109,25 @@ You need Java 21 and the Android SDK, with `ANDROID_HOME` set. Android Studio is
 - `./gradlew lintDebug testDebugUnitTest` runs the checks.
 - `./gradlew installDebug` puts it on a connected phone. It has its own ID, so it doesn't replace the released app.
 
+## Screenshots
+
+The README's screenshots always have to match the app. If a change makes anything look different, draw them again and
+commit them with it:
+
+```
+./gradlew testDebugUnitTest --tests '*ScreenshotTest' -PupdateScreenshots
+```
+
+`ScreenshotTest.kt` draws the real screen and a real alert on your computer, so no phone is needed. Without
+`-PupdateScreenshots` it compares them with the ones in `.github/screenshots`, and fails if they're different. That's part
+of the usual checks, so an out-of-date one can't be merged unnoticed. Updating Compose can change them slightly too.
+
+If you add a screen or a kind of alert that people should know about, add a screenshot of it.
+
+The aircraft are made up and the place is the middle of Melbourne. Don't use your own location, airlines' logos or
+aircraft photos. The maps can't be drawn there, so they're pictures in `app/src/test/resources/maps`, in OpenFreeMap's
+style. Replace those if the app's map style changes.
+
 ## Release it
 
 Changes go through pull requests, which are squash merged. Describe each one in plain English under **Release notes**.

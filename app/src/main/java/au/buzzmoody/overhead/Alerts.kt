@@ -40,9 +40,9 @@ class Alerts(private val context: Context) {
      * If it's known where the plane is going, the map gets the big space and the airline's logo the corner, or the photo if
      * there's no logo. Otherwise, the photo gets the big space and the map the corner.
      */
-    fun show(sighting: Sighting, extras: Extras = Extras()) {
+    fun show(sighting: Sighting, extras: Extras = Extras(), now: Instant = Instant.now()) {
         val text = sighting.toText()
-        val night = !isDaytime(Instant.now(), sighting.from)
+        val night = !isDaytime(now, sighting.from)
         val open = PendingIntent.getActivity(
             context,
             sighting.plane.hex.hashCode(),

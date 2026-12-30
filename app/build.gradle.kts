@@ -45,6 +45,17 @@ android {
 
     buildFeatures { compose = true }
 
+    testOptions.unitTests {
+        isIncludeAndroidResources = true
+        all {
+            // The README's screenshots are checked by the tests, and drawn again with -PupdateScreenshots.
+            val screenshots = rootDir.resolve(".github/screenshots")
+            it.inputs.dir(screenshots).withPathSensitivity(PathSensitivity.RELATIVE)
+            it.systemProperty("screenshots", screenshots.path)
+            it.systemProperty("updateScreenshots", providers.gradleProperty("updateScreenshots").isPresent)
+        }
+    }
+
     lint {
         warningsAsErrors = true
         // Dependabot looks after versions.
@@ -66,4 +77,5 @@ dependencies {
     implementation(libs.maplibre)
     testImplementation(libs.junit)
     testImplementation(libs.json)
+    testImplementation(libs.robolectric)
 }

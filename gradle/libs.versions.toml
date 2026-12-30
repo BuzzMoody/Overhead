@@ -13,6 +13,7 @@ lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-com
 lifecycle-service = { module = "androidx.lifecycle:lifecycle-service", version = "2.11.1" }
 maplibre = { module = "org.maplibre.gl:android-sdk", version = "13.8.1" }
 material3 = { module = "androidx.compose.material3:material3" }
+robolectric = { module = "org.robolectric:robolectric", version = "4.18.1" }
 
 [plugins]
 android = { id = "com.android.application", version.ref = "agp" }
