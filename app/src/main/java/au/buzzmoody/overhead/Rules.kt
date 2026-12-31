@@ -3,6 +3,7 @@ package au.buzzmoody.overhead
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
+import kotlin.math.atan2
 
 /** What to draw behind the planes. */
 enum class MapKind { STREETS, SATELLITE }
@@ -57,6 +58,17 @@ data class Sighting(
 ) {
     val distanceKm = distanceKm(from, plane.position)
     val bearing = bearing(from, plane.position)
+
+    /** How far above the horizon to look. Null if it doesn't send its altitude. */
+    val degreesUp = plane.altitudeFt?.let { Math.toDegrees(atan2(it * METRES_PER_FOOT, distanceKm * 1000)) }
+
+    /** Whether a house or a tree is likely to be in the way. */
+    val isNearHorizon get() = degreesUp != null && degreesUp < CLEAR_OF_HORIZON
+
+    private companion object {
+        const val METRES_PER_FOOT = 0.3048
+        const val CLEAR_OF_HORIZON = 2.0
+    }
 }
 
 /** Picks the planes to alert for, once each time they come past, and says when they've gone. */
@@ -88,6 +100,8 @@ class Spotter {
         }
         return sightings
             .filter { settings.allows(it.plane, it.distanceKm, daytime) }
+            // Not marked as seen, so it alerts at a later check if it gets higher. One that has already alerted stays seen.
+            .filter { it.plane.hex in lastSeen || !it.isNearHorizon }
             // Always put, so a plane that circles for an hour still only alerts once.
             .filter { lastSeen.put(it.plane.hex, now) == null }
             .onEach {

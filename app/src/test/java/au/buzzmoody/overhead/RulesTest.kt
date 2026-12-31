@@ -116,6 +116,39 @@ class RulesTest {
     private fun plane(km: Double, ft: Int = 3_000) = plane(ft = ft).copy(position = Position(home.lat + km / 111.2, home.lon))
 
     @Test
+    fun `waits until an aircraft is clear of the horizon`() {
+        val spotter = Spotter()
+        // 2 degrees up is about 1,030 ft at 9 km.
+        assertEquals(0, spotter.look(0, plane(km = 9.0, ft = 950)).first)
+        assertEquals(0, spotter.look(1, plane(km = 9.0, ft = 950)).first)
+        assertEquals(1, spotter.look(2, plane(km = 9.0, ft = 1_100)).first)
+    }
+
+    @Test
+    fun `waits until a low aircraft comes closer`() {
+        val spotter = Spotter()
+        assertEquals(0, spotter.look(0, plane(km = 5.0, ft = 500)).first)
+        assertEquals(1, spotter.look(1, plane(km = 3.0, ft = 500)).first)
+        assertEquals(0, spotter.look(2, plane(km = 1.0, ft = 500)).first)
+    }
+
+    @Test
+    fun `doesn't wait if the altitude is unknown`() {
+        val unknown = plane(km = 9.0).copy(altitudeFt = null)
+        assertEquals(1, Spotter().look(0, unknown).first)
+    }
+
+    @Test
+    fun `an aircraft that gets low after its alert keeps it, and doesn't alert again`() {
+        val spotter = Spotter()
+        assertEquals(1, spotter.look(0, plane(km = 5.0)).first)
+        for (minute in 1L..40) {
+            assertEquals(0 to emptySet<String>(), spotter.look(minute, plane(km = 5.0, ft = 200)))
+        }
+        assertEquals(0 to emptySet<String>(), spotter.look(41, plane(km = 5.0)))
+    }
+
+    @Test
     fun `clears an alert once the aircraft is out of range`() {
         val spotter = Spotter()
         assertEquals(1 to emptySet<String>(), spotter.look(0, plane(km = 9.0)))

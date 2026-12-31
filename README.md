@@ -33,6 +33,8 @@ shows its notifications.
 - **Links to the flight.** Tap an alert to open that aircraft on [ADS-B Exchange](https://globe.adsbexchange.com/).
 - **Lets you choose how close.** Low aircraft, under 10,000 ft, count within 10 km, and higher ones within 30 km. You can
   change both, up to 100 km.
+- **Waits until you can see it.** An aircraft less than 2° above the horizon is probably behind a house or a tree, so its
+  alert waits until it's higher or closer.
 - **Sounds calm.** Alerts have their own short, soft sound: Glass or Cabin Chime. Or choose a quick vibration
   with no sound.
 - **Stays quieter at night.** Every aircraft counts in daylight. After sunset, only the kinds you pick do: low commercial,
