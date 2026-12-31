@@ -43,6 +43,15 @@ If adsb.fi can't be reached, the waits grow from 1 minute to 8. Opening the app 
 waits again from 1 minute. If no kinds of aircraft are chosen for after dark, it doesn't ask adsb.fi until sunrise, and
 only works out whether the sun is up, every 5 minutes or as above while the app is open.
 
+## When alerts wait
+
+An aircraft in range but less than 2° above the horizon doesn't alert yet. It isn't marked as seen, so each check looks at
+it again until it's higher or closer, or gone. That's about 340 ft at 3 km and 1,150 ft at 10 km. It still shows in the app.
+One that doesn't send its altitude alerts straight away. Once an aircraft has alerted, getting low doesn't clear the alert.
+
+The altitude is a pressure reading for an average day at sea level. On high ground the angle comes out too big, so fewer
+aircraft wait. When the air pressure is high it comes out too small, so very low ones can wait until they're closer.
+
 ## When alerts go away
 
 Each check clears the alerts of aircraft that are now more than a fifth past the distance they alert within. The extra
