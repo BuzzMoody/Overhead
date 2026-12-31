@@ -36,8 +36,10 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 ## When alerts go away
 
 Each check clears the alerts of aircraft that are now more than a fifth past the distance they alert within. The extra
-stops one near the edge from vanishing as soon as it's shown. An aircraft that hasn't been seen for 3 minutes counts as
-gone too, such as after it lands or when there's no connection. Turning off **Watch for aircraft** clears them all.
+stops one near the edge from vanishing as soon as it's shown. An aircraft that alerted while it was high keeps the longer
+distance after it gets low, because it's often on its way in to land and won't alert a second time. An aircraft that
+hasn't been seen for 3 minutes counts as gone too, such as after it lands or when there's no connection.
+Turning off **Watch for aircraft** clears them all.
 
 Android clears any alert after 30 minutes, in case the app is stopped and can't. That includes an aircraft that is still
 circling, which won't alert again until it has been away for half an hour.
