@@ -160,10 +160,10 @@ class RulesTest {
     @Test
     fun `clears an alert that the distances no longer reach`() {
         val spotter = Spotter()
-        val high = listOf(plane(km = 25.0, ft = 30_000))
+        val high = listOf(plane(km = 8.0, ft = 30_000))
         assertEquals(1, spotter.pick(high, home, settings, midday).size)
         val later = midday + Duration.ofMinutes(1)
-        assertEquals(0, spotter.pick(high, home, settings.copy(highKm = 15), later).size)
+        assertEquals(0, spotter.pick(high, home, settings.copy(highKm = 5), later).size)
         assertEquals(setOf("a"), spotter.takeGone(later))
     }
 

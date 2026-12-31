@@ -67,8 +67,20 @@ class Spotter {
     private val alerted = mutableMapOf<String, Alerted>()
     private val gone = mutableSetOf<String>()
 
-    /** A plane that has an alert, when it was last in range, and the furthest that it has counted within. */
-    private class Alerted(var inRange: Instant, var withinKm: Int)
+    /** A plane that has an alert, and when it was last in range. */
+    private class Alerted(plane: Plane, var inRange: Instant) {
+        private var low = plane.isLow
+        private var high = !plane.isLow
+
+        /**
+         * How close it has to stay. One that was high could still be on its way here to land. It only alerts once, so
+         * clearing it when it gets low would mean that it flies over with nothing to say so.
+         */
+        fun withinKm(plane: Plane, settings: Settings): Int {
+            if (plane.isLow) low = true else high = true
+            return maxOf(if (low) settings.lowKm else 0, if (high) settings.highKm else 0)
+        }
+    }
 
     private class Trail(var updated: Instant, val points: MutableList<Position> = mutableListOf())
 
@@ -80,11 +92,8 @@ class Spotter {
         for (sighting in sightings) {
             val hex = sighting.plane.hex
             val alert = alerted[hex] ?: continue
-            // One that was high when it alerted could still be on its way here to land. It only alerts once, so clearing
-            // it when it gets low would mean that it flies over with nothing to say so.
-            alert.withinKm = maxOf(alert.withinKm, settings.rangeKm(sighting.plane)).coerceAtMost(settings.furthestKm)
             // A little further than for a new alert, so that one near the edge doesn't vanish as soon as it's shown.
-            if (sighting.distanceKm <= alert.withinKm * STAYS_UNTIL) {
+            if (sighting.distanceKm <= alert.withinKm(sighting.plane, settings) * STAYS_UNTIL) {
                 alert.inRange = now
             } else {
                 alerted -= hex
@@ -96,7 +105,7 @@ class Spotter {
             // Always put, so a plane that circles for an hour still only alerts once.
             .filter { lastSeen.put(it.plane.hex, now) == null }
             .onEach {
-                alerted[it.plane.hex] = Alerted(now, settings.rangeKm(it.plane))
+                alerted[it.plane.hex] = Alerted(it.plane, now)
                 gone -= it.plane.hex
             }
             .sortedBy { it.distanceKm }
