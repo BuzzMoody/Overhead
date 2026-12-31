@@ -152,6 +152,46 @@ class RulesTest {
     }
 
     @Test
+    fun `keeps the alert of an arrival that gets low on its way here`() {
+        val spotter = Spotter()
+        assertEquals(1 to emptySet<String>(), spotter.look(0, plane(km = 28.0, ft = 11_000)))
+        // Under 10,000 ft but not within 10 km yet, then overhead, then away again. One alert, there the whole time.
+        for ((minute, km) in listOf(22.0, 14.0, 6.0, 1.0, 9.0, 20.0, 35.0).withIndex()) {
+            assertEquals(0 to emptySet<String>(), spotter.look(minute + 1L, plane(km)))
+        }
+        assertEquals(0 to setOf("a"), spotter.look(8, plane(km = 37.0)))
+        assertEquals(0 to emptySet<String>(), spotter.look(9, plane(km = 38.0)))
+    }
+
+    @Test
+    fun `clears an arrival's alert once it has landed`() {
+        val spotter = Spotter()
+        spotter.look(0, plane(km = 28.0, ft = 11_000))
+        spotter.look(1, plane(km = 20.0))
+        for (minute in 2L..4) assertEquals(emptySet<String>(), spotter.look(minute).second)
+        assertEquals(setOf("a"), spotter.look(5).second)
+    }
+
+    @Test
+    fun `keeps the alert of a departure that gets high before it's out of range`() {
+        val spotter = Spotter()
+        assertEquals(1 to emptySet<String>(), spotter.look(0, plane(km = 8.0, ft = 8_000)))
+        assertEquals(0 to emptySet<String>(), spotter.look(1, plane(km = 11.5, ft = 10_500)))
+        assertEquals(0 to emptySet<String>(), spotter.look(2, plane(km = 25.0, ft = 15_000)))
+        assertEquals(0 to setOf("a"), spotter.look(3, plane(km = 37.0, ft = 20_000)))
+    }
+
+    @Test
+    fun `clears an alert that the distances no longer reach`() {
+        val spotter = Spotter()
+        val high = listOf(plane(km = 8.0, ft = 30_000))
+        assertEquals(1, spotter.pick(high, home, settings, midday).size)
+        val later = midday + Duration.ofMinutes(1)
+        assertEquals(0, spotter.pick(high, home, settings.copy(highKm = 5), later).size)
+        assertEquals(setOf("a"), spotter.takeGone(later))
+    }
+
+    @Test
     fun `clears the alerts of high aircraft when they're turned off`() {
         val spotter = Spotter()
         val high = plane(km = 5.0, ft = 38_000)

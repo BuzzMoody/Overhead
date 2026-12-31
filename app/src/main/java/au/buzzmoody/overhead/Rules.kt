@@ -65,9 +65,23 @@ class Spotter {
     private val lastSeen = mutableMapOf<String, Instant>()
     private val trails = mutableMapOf<String, MutableList<Seen>>()
 
-    /** When each plane that has an alert was last in range. */
-    private val alerted = mutableMapOf<String, Instant>()
+    private val alerted = mutableMapOf<String, Alerted>()
     private val gone = mutableSetOf<String>()
+
+    /** A plane that has an alert, and when it was last in range. */
+    private class Alerted(plane: Plane, var inRange: Instant) {
+        private var low = plane.isLow
+        private var high = !plane.isLow
+
+        /**
+         * How close it has to stay. One that was high could still be on its way here to land. It only alerts once, so
+         * clearing it when it gets low would mean that it flies over with nothing to say so.
+         */
+        fun withinKm(plane: Plane, settings: Settings): Int {
+            if (plane.isLow) low = true else high = true
+            return maxOf(if (low) settings.lowKm else 0, if (high) settings.highKm else 0)
+        }
+    }
 
     private class Seen(val position: Position, val at: Instant)
 
@@ -78,10 +92,10 @@ class Spotter {
         remember(planes, now)
         for (sighting in sightings) {
             val hex = sighting.plane.hex
-            if (hex !in alerted) continue
+            val alert = alerted[hex] ?: continue
             // A little further than for a new alert, so that one near the edge doesn't vanish as soon as it's shown.
-            if (sighting.distanceKm <= settings.rangeKm(sighting.plane) * STAYS_UNTIL) {
-                alerted[hex] = now
+            if (sighting.distanceKm <= alert.withinKm(sighting.plane, settings) * STAYS_UNTIL) {
+                alert.inRange = now
             } else {
                 alerted -= hex
                 gone += hex
@@ -92,7 +106,7 @@ class Spotter {
             // Always put, so a plane that circles for an hour still only alerts once.
             .filter { lastSeen.put(it.plane.hex, now) == null }
             .onEach {
-                alerted[it.plane.hex] = now
+                alerted[it.plane.hex] = Alerted(it.plane, now)
                 gone -= it.plane.hex
             }
             .sortedBy { it.distanceKm }
@@ -107,7 +121,7 @@ class Spotter {
      * for a few minutes, such as after landing or when there's no connection.
      */
     fun takeGone(now: Instant): Set<String> {
-        val lost = alerted.filterValues { it < now - LOST_AFTER }.keys.toSet()
+        val lost = alerted.filterValues { it.inRange < now - LOST_AFTER }.keys.toSet()
         alerted -= lost
         return (gone + lost).also { gone.clear() }
     }
