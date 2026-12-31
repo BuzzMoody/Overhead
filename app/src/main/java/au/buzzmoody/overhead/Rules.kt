@@ -62,13 +62,13 @@ data class Sighting(
 /** Picks the planes to alert for, once each time they come past, and says when they've gone. */
 class Spotter {
     private val lastSeen = mutableMapOf<String, Instant>()
-    private val trails = mutableMapOf<String, Trail>()
+    private val trails = mutableMapOf<String, MutableList<Seen>>()
 
     /** When each plane that has an alert was last in range. */
     private val alerted = mutableMapOf<String, Instant>()
     private val gone = mutableSetOf<String>()
 
-    private class Trail(var updated: Instant, val points: MutableList<Position> = mutableListOf())
+    private class Seen(val position: Position, val at: Instant)
 
     fun pick(planes: List<Plane>, from: Position, settings: Settings, now: Instant): List<Sighting> {
         lastSeen.values.removeIf { it < now - FORGET_AFTER }
@@ -99,7 +99,7 @@ class Spotter {
 
     /** The planes with where they've been, for the app's map. */
     fun follow(planes: List<Plane>, from: Position): List<Sighting> =
-        planes.map { Sighting(it, from, trails[it.hex]?.points.orEmpty().toList()) }
+        planes.map { Sighting(it, from, trails[it.hex].orEmpty().map(Seen::position)) }
 
     /**
      * The planes whose alerts are out of date, once each. That's any that have flown out of range, or haven't been seen
@@ -113,19 +113,16 @@ class Spotter {
 
     private fun remember(planes: List<Plane>, now: Instant) {
         // After a gap, the line between the two points could be nothing like where it went.
-        trails.values.removeIf { it.updated < now - LONGEST_GAP }
-        for (plane in planes) {
-            val trail = trails.getOrPut(plane.hex) { Trail(now) }
-            trail.updated = now
-            trail.points += plane.position
-            if (trail.points.size > LONGEST_TRAIL) trail.points.removeAt(0)
-        }
+        trails.values.removeIf { it.last().at < now - LONGEST_GAP }
+        // By time, as checks are closer together while the app is open.
+        for (trail in trails.values) trail.removeIf { it.at <= now - LONGEST_TRAIL }
+        for (plane in planes) trails.getOrPut(plane.hex) { mutableListOf() } += Seen(plane.position, now)
     }
 
     companion object {
         val FORGET_AFTER: Duration = Duration.ofMinutes(30)
         private val LONGEST_GAP = Duration.ofMinutes(5)
-        private const val LONGEST_TRAIL = 15
+        private val LONGEST_TRAIL = Duration.ofMinutes(15)
         private const val STAYS_UNTIL = 1.2
         private val LOST_AFTER = Duration.ofMinutes(3)
     }
