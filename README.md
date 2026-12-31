@@ -28,7 +28,8 @@ shows its notifications.
 - **Says where it's going,** for most airline flights, with the airline's logo. Small aircraft don't have a published
   destination, so their alerts have a photo instead, with the map in the corner.
 - **Shows every aircraft near you** on a map in the app, with a list of the ones in range. Tap one to see its course, or to
-  open it on ADS-B Exchange. The faint ones are too far away to alert for.
+  open it on ADS-B Exchange. The faint ones are too far away to alert for. It checks as soon as you open the app, then every
+  20 seconds while it's open.
 - **Fits your screen,** whether that's a phone, a foldable that's open or standing half open on a table, or a tablet.
 - **Links to the flight.** Tap an alert to open that aircraft on [ADS-B Exchange](https://globe.adsbexchange.com/).
 - **Lets you choose how close.** Low aircraft, under 10,000 ft, count within 10 km, and higher ones within 30 km. You can

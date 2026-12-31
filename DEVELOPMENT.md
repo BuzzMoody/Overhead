@@ -8,7 +8,7 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 
 | File | Role |
 | :-- | :-- |
-| `WatchService.kt` | Runs in the background and checks for aircraft once a minute. Starts again after a restart or an update |
+| `WatchService.kt` | Runs in the background and checks for aircraft. Starts again after a restart or an update |
 | `PlaneSource.kt` | Gets the aircraft near a position, from adsb.fi |
 | `RouteBook.kt`, `Route.kt` | Looks up where an aircraft is going, and checks that it makes sense |
 | `Photos.kt` | Finds an aircraft's photo |
@@ -32,6 +32,16 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 | `Theme.kt` | Colours and type |
 
 `Plane.kt`, `Rules.kt`, `Sky.kt`, `Route.kt`, `RouteBook.kt`, `AlertText.kt` and `Release.kt` don't use Android, so they can be tested without a phone.
+
+## When it checks
+
+Once a minute, or every 20 seconds while the app is open. Opening it also checks straight away, but never within 15
+seconds of the last check. The service can tell that the app is open because the screen follows `currentNearby` only while
+it's showing.
+
+If adsb.fi can't be reached, the waits grow from 1 minute to 8. Opening the app tries once more, but doesn't start the
+waits again from 1 minute. If no kinds of aircraft are chosen for after dark, it doesn't ask adsb.fi until sunrise, and
+only works out whether the sun is up, every 5 minutes or as above while the app is open.
 
 ## When alerts wait
 
