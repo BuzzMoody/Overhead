@@ -37,6 +37,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -116,7 +119,9 @@ class WatchService : LifecycleService() {
         var failures = 0
         while (true) {
             val wait = try {
-                check().also { failures = 0 }
+                val usual = check()
+                failures = 0
+                if (isOpen()) CHECK_WHILE_OPEN else usual
             } catch (e: IOException) {
                 Log.w(TAG, "Couldn't get aircraft", e)
                 status.value = "Couldn't get aircraft at ${clock(LocalTime.now())}. Trying again soon."
@@ -125,9 +130,20 @@ class WatchService : LifecycleService() {
             }
             spotter.takeGone(Instant.now()).forEach(alerts::clear)
             lifecycleScope.launch { lookForUpdate() }
-            delay(wait)
+            rest(wait)
         }
     }
+
+    /** Waits for the next check, which comes early if the app is opened. */
+    private suspend fun rest(wait: Duration) = withTimeoutOrNull(wait) {
+        val soonest = launch { delay(SOONEST) }
+        // If it was open all along, the wait already allows for that.
+        nearby.subscriptionCount.map { it > 0 }.dropWhile { it }.first { it }
+        soonest.join()
+    }
+
+    /** The screen only follows the planes while it's showing. */
+    private fun isOpen() = nearby.subscriptionCount.value > 0
 
     /** Once a day, at a time when a notification won't wake you. */
     private suspend fun lookForUpdate() {
@@ -137,7 +153,7 @@ class WatchService : LifecycleService() {
         updater.takeUnannounced()?.let(alerts::updateReady)
     }
 
-    /** Checks once, and says how long to wait before the next one. */
+    /** Checks once, and says how long to wait before the next one if the app isn't open. */
     private suspend fun check(): Duration {
         val settings = store.settings.value
         val here = locate()
@@ -221,6 +237,10 @@ class WatchService : LifecycleService() {
         private const val PAUSE = "pause"
         private const val RESUME = "resume"
         private val CHECK_EVERY = 1.minutes
+        private val CHECK_WHILE_OPEN = 20.seconds
+
+        /** Between any two checks, so that opening the app again and again doesn't ask adsb.fi each time. */
+        private val SOONEST = 15.seconds
         private val NIGHT_WAIT = 5.minutes
         private val FRESH_FOR = 2.minutes
         private val USABLE_FOR = 30.minutes
