@@ -32,7 +32,7 @@ shows its notifications.
 - **Fits your screen,** whether that's a phone, a foldable that's open or standing half open on a table, or a tablet.
 - **Links to the flight.** Tap an alert to open that aircraft on [ADS-B Exchange](https://globe.adsbexchange.com/).
 - **Lets you choose how close.** Low aircraft, under 10,000 ft, count within 10 km, and higher ones within 30 km. You can
-  change both, up to 100 km.
+  change both, up to 100 km, or turn the higher ones off.
 - **Sounds calm.** Alerts have their own short, soft sound: Glass or Cabin Chime. Or choose a quick vibration
   with no sound.
 - **Stays quieter at night.** Every aircraft counts in daylight. After sunset, only the kinds you pick do: low commercial,
