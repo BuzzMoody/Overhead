@@ -15,6 +15,7 @@ data class Settings(
     /** It was turned off with Pause, so the notification stays to turn it on again. Never true while it's [on]. */
     val paused: Boolean = false,
     val lowKm: Int = 10,
+    /** 0 when they're off. */
     val highKm: Int = 30,
     val nightLowCommercial: Boolean = true,
     val nightMilitary: Boolean = true,
