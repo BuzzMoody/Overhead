@@ -107,6 +107,21 @@ class RulesTest {
         assertEquals(emptyList<Position>(), back.single().trail)
     }
 
+    @Test
+    fun `a trail covers a quarter of an hour, however often it checks`() {
+        for (seconds in listOf(20L, 60L)) {
+            val spotter = Spotter()
+            val times = (0L..30 * 60 step seconds).toList()
+            // Its latitude says when it was seen.
+            fun at(time: Long) = plane().copy(position = Position(-34.0 + time / 10_000.0, 151.21))
+            for (time in times) spotter.pick(listOf(at(time)), home, settings, midday + Duration.ofSeconds(time))
+            assertEquals(
+                times.filter { it > 15 * 60 }.map { at(it).position },
+                spotter.follow(listOf(at(times.last())), home).single().trail,
+            )
+        }
+    }
+
     private fun Spotter.look(minute: Long, vararg planes: Plane): Pair<Int, Set<String>> {
         val now = midday + Duration.ofMinutes(minute)
         return pick(planes.toList(), home, settings, now).size to takeGone(now)
