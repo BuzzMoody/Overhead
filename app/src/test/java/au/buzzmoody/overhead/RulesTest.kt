@@ -26,6 +26,15 @@ class RulesTest {
     }
 
     @Test
+    fun `high planes can be turned off`() {
+        val lowOnly = settings.copy(highKm = 0)
+        assertEquals(10, lowOnly.furthestKm)
+        assertTrue(lowOnly.allows(plane(), 10.0, daytime = true))
+        assertFalse(lowOnly.allows(plane(ft = 38_000), 0.1, daytime = true))
+        assertFalse(lowOnly.allows(plane(ft = 38_000, military = true), 0.1, daytime = false))
+    }
+
+    @Test
     fun `lists the planes in range with the closest first`() {
         fun away(hex: String, km: Double, ft: Int) = Sighting(
             Plane(hex, Position(home.lat + km / 111.2, home.lon), altitudeFt = ft), home,
@@ -180,6 +189,16 @@ class RulesTest {
         val later = midday + Duration.ofMinutes(1)
         assertEquals(0, spotter.pick(high, home, settings.copy(highKm = 5), later).size)
         assertEquals(setOf("a"), spotter.takeGone(later))
+    }
+
+    @Test
+    fun `clears the alerts of high aircraft when they're turned off`() {
+        val spotter = Spotter()
+        val high = plane(km = 5.0, ft = 38_000)
+        assertEquals(1, spotter.look(0, high).first)
+        val soon = midday + Duration.ofMinutes(1)
+        assertEquals(0, spotter.pick(listOf(high), home, settings.copy(highKm = 0), soon).size)
+        assertEquals(setOf("a"), spotter.takeGone(soon))
     }
 
     @Test

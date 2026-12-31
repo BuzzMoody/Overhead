@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -210,7 +211,7 @@ fun Distances(screen: Screen, small: Boolean) {
         Distance(0, "Low aircraft", "Under 10,000 ft", settings.lowKm, 2..FURTHEST_KM, small) { km ->
             screen.update { it.copy(lowKm = km) }
         }
-        Distance(1, "High aircraft", "10,000 ft and up", settings.highKm, 5..FURTHEST_KM, small) { km ->
+        Distance(1, "High aircraft", "10,000 ft and up", settings.highKm, 5..FURTHEST_KM, small, canBeOff = true) { km ->
             screen.update { it.copy(highKm = km) }
         }
     }
@@ -225,9 +226,13 @@ private fun Distance(
     km: Int,
     range: IntRange,
     small: Boolean,
+    canBeOff: Boolean = false,
     onChange: (Int) -> Unit,
 ) {
     val colours = MaterialTheme.colorScheme
+    val shown = if (km == 0) "Off" else "$km km"
+    // Off is one stop below the closest, so that there's nothing in between, and one press of an arrow key is enough.
+    val first = if (canBeOff) range.first - 1 else range.first
     Column(
         Modifier
             .fillMaxWidth()
@@ -241,9 +246,9 @@ private fun Distance(
                 Text(label, style = text(if (small) 12.5 else 13.5, FontWeight.Medium))
                 Text(height, color = colours.onSurfaceVariant, style = text(11))
             }
-            Text("$km km", style = title(if (small) 14 else 16))
+            Text(shown, style = title(if (small) 14 else 16))
         }
-        val state = rememberSliderState(km.toFloat(), trackRange = range.first.toFloat()..range.last.toFloat())
+        val state = rememberSliderState(maxOf(km, first).toFloat(), trackRange = first.toFloat()..range.last.toFloat())
         val touch = remember { MutableInteractionSource() }
         // It can still be touched a little above and below.
         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 32.dp) {
@@ -251,15 +256,19 @@ private fun Distance(
                 state,
                 onValueChange = {
                     state.value = it
-                    onChange(it.roundToInt())
+                    onChange(it.roundToInt().takeIf { stop -> stop in range } ?: 0)
                 },
-                modifier = Modifier.semantics { contentDescription = "$label, in kilometres" },
+                modifier = Modifier.semantics {
+                    contentDescription = label
+                    // Otherwise it's read out as a percentage.
+                    stateDescription = shown
+                },
                 interactionSource = touch,
                 thumb = {
                     Label(
                         label = {
                             PlainTooltip(shape = CircleShape, containerColor = colours.onSurface, contentColor = colours.surface) {
-                                Text("$km km", style = title(12))
+                                Text(shown, style = title(12))
                             }
                         },
                         interactionSource = touch,
