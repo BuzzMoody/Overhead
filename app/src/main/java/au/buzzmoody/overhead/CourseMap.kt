@@ -31,7 +31,7 @@ fun offset(from: Position, to: Position): Offset {
 /** The distance for the map's outer ring, so that the plane fits inside it. */
 fun outerRingKm(distanceKm: Double): Int = RINGS_KM.firstOrNull { it >= distanceKm * 1.1 } ?: RINGS_KM.last()
 
-private val RINGS_KM = listOf(2, 4, 10, 20, 30, 40, 60, 80, 100, 120)
+private val RINGS_KM = listOf(2, 4, 10, 20, 30, 40, 60)
 
 val Shape.icon: Int
     get() = when (this) {

@@ -43,11 +43,18 @@ If adsb.fi can't be reached, the waits grow from 1 minute to 8. Opening the app 
 waits again from 1 minute. If no kinds of aircraft are chosen for after dark, it doesn't ask adsb.fi until sunrise, and
 only works out whether the sun is up, every 5 minutes or as above while the app is open.
 
+## How far it goes
+
+Low aircraft count within 10 km at most and high ones within 20 km, or 20 km and 40 km with Extended range on. The limits are
+at the end of `Settings` in `Rules.kt`. A distance that's past its limit is still saved, including one from before there were
+limits, so turning Extended range on brings it back. `lowKm` and `highKm` are always within the limits, so use those.
+
 ## When alerts wait
 
-An aircraft in range but less than 2° above the horizon doesn't alert yet. It isn't marked as seen, so each check looks at
-it again until it's higher or closer, or gone. That's about 340 ft at 3 km and 1,150 ft at 10 km. It still shows in the app.
-One that doesn't send its altitude alerts straight away. Once an aircraft has alerted, getting low doesn't clear the alert.
+An aircraft in range but less than 2° above the horizon doesn't alert yet. It isn't marked as seen, so each check looks
+at it again until it's higher or closer, or gone. That's about 340 ft at 3 km, 1,150 ft at 10 km and 2,300 ft at 20 km.
+It still shows in the app. One that doesn't send its altitude alerts straight away. Once an aircraft has alerted, getting
+low doesn't clear the alert.
 
 The altitude is a pressure reading for an average day at sea level. On high ground the angle comes out too big, so fewer
 aircraft wait. When the air pressure is high it comes out too small, so very low ones can wait until they're closer.
