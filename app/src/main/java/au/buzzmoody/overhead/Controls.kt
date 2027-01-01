@@ -82,6 +82,9 @@ import kotlin.math.roundToInt
 /** Such as "3 aircraft within 30 km". */
 fun Screen.count(noun: String = "aircraft") = "${inRange.size} $noun within ${settings.furthestKm} km"
 
+/** For the top bar of bigger screens. Says why there are no alerts, if the phone is quiet. */
+val Screen.barSummary get() = if (quiet) "$QUIET_UNTIL · ${summary("nearby")}" else summary("nearby")
+
 /** How many there are and when it last looked, or why it can't. */
 fun Screen.summary(noun: String = "aircraft"): String =
     problem ?: nearby?.let { "${count(noun)} · ${clock(it.checked)}" } ?: "Starting"
@@ -93,24 +96,28 @@ fun Screen.summary(noun: String = "aircraft"): String =
 fun Hero(screen: Screen, content: @Composable ColumnScope.() -> Unit) {
     val colours = MaterialTheme.colorScheme
     val on = screen.settings.on
+    val quiet = on && screen.quiet
+    val lit = on && !quiet
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(colours.surfaceContainerLow)) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .background(if (on) colours.primaryContainer else colours.surfaceBright)
+                .background(if (lit) colours.primaryContainer else colours.surfaceBright)
                 .toggleable(on, enabled = screen.canWatch, role = Role.Switch, onValueChange = screen.watch)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (quiet) Moon(Modifier.padding(end = 12.dp).size(22.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (on) "Watching" else "Watch for aircraft",
-                    color = if (on) colours.onPrimaryContainer else colours.onSurface,
+                    if (lit) "Watching" else if (quiet) "Alerts are off" else "Watch for aircraft",
+                    color = if (lit) colours.onPrimaryContainer else colours.onSurface,
                     style = title(17),
                 )
-                if (screen.settings.paused) {
+                val why = if (quiet) QUIET_UNTIL else if (screen.settings.paused) "Paused · Turn on to start again" else null
+                if (why != null) {
                     Text(
-                        "Paused · Turn on to start again",
+                        why,
                         Modifier.padding(top = 2.dp),
                         color = colours.onSurfaceVariant,
                         style = text(12),
@@ -123,13 +130,25 @@ fun Hero(screen: Screen, content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+private const val QUIET_UNTIL = "Until Do Not Disturb or Bedtime ends"
+
+@Composable
+private fun Moon(modifier: Modifier) = Icon(
+    painterResource(R.drawable.ic_moon),
+    contentDescription = null,
+    modifier,
+    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
 /** The same switch, for the top of bigger screens. */
 @Composable
 fun WatchPill(screen: Screen) {
     val colours = MaterialTheme.colorScheme
     val on = screen.settings.on
+    val quiet = on && screen.quiet
+    val lit = on && !quiet
     val back = when {
-        !on -> colours.surfaceBright
+        !lit -> colours.surfaceBright
         isSystemInDarkTheme() -> colours.surfaceContainerHigh
         else -> colours.primaryContainer
     }
@@ -137,16 +156,17 @@ fun WatchPill(screen: Screen) {
         Modifier
             .clip(CircleShape)
             .background(back)
-            .then(if (on) Modifier else Modifier.border(1.dp, colours.outlineVariant, CircleShape))
+            .then(if (lit) Modifier else Modifier.border(1.dp, colours.outlineVariant, CircleShape))
             .toggleable(on, enabled = screen.canWatch, role = Role.Switch, onValueChange = screen.watch)
             .padding(start = 14.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
         Arrangement.spacedBy(10.dp),
         Alignment.CenterVertically,
     ) {
+        if (quiet) Moon(Modifier.size(16.dp))
         Text(
-            if (on) "Watching" else "Paused",
+            if (lit) "Watching" else if (quiet) "Alerts off" else "Paused",
             Modifier.semantics { contentDescription = "Watch for aircraft" },
-            color = if (on) colours.onPrimaryContainer else colours.onSurface,
+            color = if (lit) colours.onPrimaryContainer else colours.onSurface,
             style = text(12.5, FontWeight.SemiBold),
         )
         OnOff(on, screen.canWatch)
