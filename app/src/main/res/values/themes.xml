@@ -3,11 +3,10 @@
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
     </style>
-    <!-- Like the titles of Android's own notifications, and in the same font if the phone has it. Don't use the theme's colours
-         (?android:attr) here: Android gives notifications the light theme's, even in dark mode. -->
+    <!-- The size and colour of the titles of Android's own notifications, and their font if the phone has it. Don't use the
+         theme's colours (?android:attr) here: Android gives notifications the light theme's, even in dark mode. -->
     <style name="ConstantText" parent="android:TextAppearance.Material.Notification.Title">
         <item name="android:fontFamily">variable-title-small-emphasized</item>
-        <item name="android:textSize">16sp</item>
     </style>
     <color name="yellow">#FFCC00</color>
 </resources>
