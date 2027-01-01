@@ -291,7 +291,12 @@ private fun Distance(
             }
             Text(shown, style = title(if (small) 14 else 16))
         }
-        val state = rememberSliderState(maxOf(km, first).toFloat(), trackRange = first.toFloat()..range.last.toFloat())
+        val state = rememberSliderState(
+            maxOf(km, first).toFloat(),
+            // It stops at every kilometre, with a notch at each one between the ends.
+            steps = range.last - first - 1,
+            trackRange = first.toFloat()..range.last.toFloat(),
+        )
         val touch = remember { MutableInteractionSource() }
         // It can still be touched a little above and below.
         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 32.dp) {
@@ -319,7 +324,14 @@ private fun Distance(
                         interactionSource = touch,
                     ) { SliderDefaults.Thumb(touch, thumbSize = DpSize(4.dp, 28.dp)) }
                 },
-                track = { SliderDefaults.Track(it, Modifier.height(14.dp)) },
+                track = {
+                    SliderDefaults.Track(
+                        it,
+                        Modifier.height(14.dp),
+                        // Smaller than usual, as there can be 35 of them.
+                        drawTick = { at, colour -> drawCircle(colour, 1.5.dp.toPx(), at) },
+                    )
+                },
             )
         }
     }
