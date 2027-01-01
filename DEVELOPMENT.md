@@ -9,6 +9,7 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 | File | Role |
 | :-- | :-- |
 | `WatchService.kt` | Runs in the background and checks for aircraft. Starts again after a restart or an update |
+| `Quiet.kt` | Tells whether Do Not Disturb or a mode such as Bedtime is on |
 | `PlaneSource.kt` | Gets the aircraft near a position, from adsb.fi |
 | `RouteBook.kt`, `Route.kt` | Looks up where an aircraft is going, and checks that it makes sense |
 | `Photos.kt` | Finds an aircraft's photo |
@@ -44,11 +45,18 @@ If adsb.fi can't be reached, the waits grow from 1 minute to 8. Opening the app 
 waits again from 1 minute. If no kinds of aircraft are chosen for after dark, it doesn't ask adsb.fi until sunrise, and
 only works out whether the sun is up, every 5 minutes or as above while the app is open.
 
+## How far it goes
+
+Low aircraft count within 10 km at most and high ones within 20 km, or 20 km and 40 km with Extended range on. The limits are
+at the end of `Settings` in `Rules.kt`. A distance that's past its limit is still saved, including one from before there were
+limits, so turning Extended range on brings it back. `lowKm` and `highKm` are always within the limits, so use those.
+
 ## When alerts wait
 
-An aircraft in range but less than 2° above the horizon doesn't alert yet. It isn't marked as seen, so each check looks at
-it again until it's higher or closer, or gone. That's about 340 ft at 3 km and 1,150 ft at 10 km. It still shows in the app.
-One that doesn't send its altitude alerts straight away. Once an aircraft has alerted, getting low doesn't clear the alert.
+An aircraft in range but less than 2° above the horizon doesn't alert yet. It isn't marked as seen, so each check looks
+at it again until it's higher or closer, or gone. That's about 340 ft at 3 km, 1,150 ft at 10 km and 2,300 ft at 20 km.
+It still shows in the app. One that doesn't send its altitude alerts straight away. Once an aircraft has alerted, getting
+low doesn't clear the alert.
 
 The altitude is a pressure reading for an average day at sea level. On high ground the angle comes out too big, so fewer
 aircraft wait. When the air pressure is high it comes out too small, so very low ones can wait until they're closer.
@@ -86,6 +94,23 @@ false while paused.
 
 Android hides a notification's buttons until it's opened out, so `constant.xml` puts one beside the words. Keep the
 **Watching** channel's importance at low: at the minimum, Android only shows one line without the button.
+
+## Do Not Disturb and Bedtime
+
+Android has one setting for what may interrupt you, and modes such as Bedtime change it too. Any value but "all" counts as
+quiet. Reading it, and hearing when it changes, needs no permission, but Android doesn't say which mode is on. A mode that
+leaves notifications alone and only changes the screen can't be seen.
+
+Going quiet stops the same things as pausing: the checks, the wake lock, the alerts that are showing and the daily look for
+an update. Opening the app starts the checks again for its map, without alerts, until it closes. When the quiet ends, the
+service checks at once and alerts as if it had just started.
+
+The service stays, as it has to be running to hear the change, and Android doesn't let an app start one that uses the
+location from the background. It keeps the type `location` for the same reason: going back to it from `specialUse` in the
+background is refused unless the location is allowed "all the time".
+
+Overhead never asks to be let through Do Not Disturb. It also doesn't post alerts and leave them to be silenced, as a watch
+can still buzz for them.
 
 ## Alert sounds
 

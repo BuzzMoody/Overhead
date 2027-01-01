@@ -15,9 +15,12 @@ data class Settings(
     val on: Boolean = false,
     /** It was turned off with Pause, so the notification stays to turn it on again. Never true while it's [on]. */
     val paused: Boolean = false,
-    val lowKm: Int = 10,
-    /** 0 when they're off. */
-    val highKm: Int = 30,
+    /** As far as the slider was last set, which can be further than the limit. Everything else goes by [lowKm]. */
+    val chosenLowKm: Int = NORMAL_LOW_KM,
+    /** The same for [highKm]. 0 when they're off. */
+    val chosenHighKm: Int = NORMAL_HIGH_KM,
+    /** Raises both limits. */
+    val extended: Boolean = false,
     val nightLowCommercial: Boolean = true,
     val nightMilitary: Boolean = true,
     val nightPolice: Boolean = true,
@@ -26,6 +29,14 @@ data class Settings(
     /** How far back the list of past alerts goes. */
     val earlierHours: Int = 24,
 ) {
+    val mostLowKm get() = if (extended) EXTENDED_LOW_KM else NORMAL_LOW_KM
+    val mostHighKm get() = if (extended) EXTENDED_HIGH_KM else NORMAL_HIGH_KM
+
+    val lowKm get() = minOf(chosenLowKm, mostLowKm)
+
+    /** 0 when they're off. */
+    val highKm get() = minOf(chosenHighKm, mostHighKm)
+
     val furthestKm get() = maxOf(lowKm, highKm)
 
     val alertsAtNight get() = nightLowCommercial || nightMilitary || nightPolice
@@ -42,6 +53,13 @@ data class Settings(
             Kind.COMMERCIAL -> nightLowCommercial && plane.isLow
             Kind.OTHER -> false
         }
+    }
+
+    companion object {
+        const val NORMAL_LOW_KM = 10
+        const val NORMAL_HIGH_KM = 20
+        const val EXTENDED_LOW_KM = 20
+        const val EXTENDED_HIGH_KM = 40
     }
 }
 
@@ -142,7 +160,8 @@ class Spotter {
         return (gone + lost).also { gone.clear() }
     }
 
-    private fun remember(planes: List<Plane>, now: Instant) {
+    /** Only where the planes are, for the app's map. [pick] does this too. */
+    fun remember(planes: List<Plane>, now: Instant) {
         // After a gap, the line between the two points could be nothing like where it went.
         trails.values.removeIf { it.last().at < now - LONGEST_GAP }
         // By time, as checks are closer together while the app is open.

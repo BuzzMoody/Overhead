@@ -54,6 +54,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,6 +88,9 @@ import kotlin.math.roundToInt
 /** Such as "3 aircraft within 30 km". */
 fun Screen.count(noun: String = "aircraft") = "${inRange.size} $noun within ${settings.furthestKm} km"
 
+/** For the top bar of bigger screens. Says why there are no alerts, if the phone is quiet. */
+val Screen.barSummary get() = if (quiet) "$QUIET_UNTIL · ${summary("nearby")}" else summary("nearby")
+
 /** How many there are and when it last looked, or why it can't. */
 fun Screen.summary(noun: String = "aircraft"): String =
     problem ?: nearby?.let { "${count(noun)} · ${clock(it.checked)}" } ?: "Starting"
@@ -98,24 +102,28 @@ fun Screen.summary(noun: String = "aircraft"): String =
 fun Hero(screen: Screen, content: @Composable ColumnScope.() -> Unit) {
     val colours = MaterialTheme.colorScheme
     val on = screen.settings.on
+    val quiet = on && screen.quiet
+    val lit = on && !quiet
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(colours.surfaceContainerLow)) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .background(if (on) colours.primaryContainer else colours.surfaceBright)
+                .background(if (lit) colours.primaryContainer else colours.surfaceBright)
                 .toggleable(on, enabled = screen.canWatch, role = Role.Switch, onValueChange = screen.watch)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (quiet) Moon(Modifier.padding(end = 12.dp).size(22.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (on) "Watching" else "Watch for aircraft",
-                    color = if (on) colours.onPrimaryContainer else colours.onSurface,
+                    if (lit) "Watching" else if (quiet) "Alerts are off" else "Watch for aircraft",
+                    color = if (lit) colours.onPrimaryContainer else colours.onSurface,
                     style = title(17),
                 )
-                if (screen.settings.paused) {
+                val why = if (quiet) QUIET_UNTIL else if (screen.settings.paused) "Paused · Turn on to start again" else null
+                if (why != null) {
                     Text(
-                        "Paused · Turn on to start again",
+                        why,
                         Modifier.padding(top = 2.dp),
                         color = colours.onSurfaceVariant,
                         style = text(12),
@@ -128,13 +136,25 @@ fun Hero(screen: Screen, content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+private const val QUIET_UNTIL = "Until Do Not Disturb or Bedtime ends"
+
+@Composable
+private fun Moon(modifier: Modifier) = Icon(
+    painterResource(R.drawable.ic_moon),
+    contentDescription = null,
+    modifier,
+    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
 /** The same switch, for the top of bigger screens. */
 @Composable
 fun WatchPill(screen: Screen) {
     val colours = MaterialTheme.colorScheme
     val on = screen.settings.on
+    val quiet = on && screen.quiet
+    val lit = on && !quiet
     val back = when {
-        !on -> colours.surfaceBright
+        !lit -> colours.surfaceBright
         isSystemInDarkTheme() -> colours.surfaceContainerHigh
         else -> colours.primaryContainer
     }
@@ -142,16 +162,17 @@ fun WatchPill(screen: Screen) {
         Modifier
             .clip(CircleShape)
             .background(back)
-            .then(if (on) Modifier else Modifier.border(1.dp, colours.outlineVariant, CircleShape))
+            .then(if (lit) Modifier else Modifier.border(1.dp, colours.outlineVariant, CircleShape))
             .toggleable(on, enabled = screen.canWatch, role = Role.Switch, onValueChange = screen.watch)
             .padding(start = 14.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
         Arrangement.spacedBy(10.dp),
         Alignment.CenterVertically,
     ) {
+        if (quiet) Moon(Modifier.size(16.dp))
         Text(
-            if (on) "Watching" else "Paused",
+            if (lit) "Watching" else if (quiet) "Alerts off" else "Paused",
             Modifier.semantics { contentDescription = "Watch for aircraft" },
-            color = if (on) colours.onPrimaryContainer else colours.onSurface,
+            color = if (lit) colours.onPrimaryContainer else colours.onSurface,
             style = text(12.5, FontWeight.SemiBold),
         )
         OnOff(on, screen.canWatch)
@@ -207,18 +228,35 @@ fun Summary(screen: Screen, onOpen: () -> Unit) {
 @Composable
 fun HowClose(screen: Screen, small: Boolean = false) = Group("How close") { Distances(screen, small) }
 
-private const val FURTHEST_KM = 100
-
 @Composable
 fun Distances(screen: Screen, small: Boolean) {
     val settings = screen.settings
     Rows {
-        Distance(0, "Low aircraft", "Under 10,000 ft", settings.lowKm, 2..FURTHEST_KM, small) { km ->
-            screen.update { it.copy(lowKm = km) }
+        // The sliders start again when their limits change, as they only take a new range or distance at the start.
+        key(settings.extended) {
+            Distance(0, "Low aircraft", "Under 10,000 ft", settings.lowKm, 2..settings.mostLowKm, small) { km ->
+                screen.update { it.copy(chosenLowKm = km) }
+            }
+            Distance(1, "High aircraft", "10,000 ft and up", settings.highKm, 5..settings.mostHighKm, small, canBeOff = true) { km ->
+                screen.update { it.copy(chosenHighKm = km) }
+            }
         }
-        Distance(1, "High aircraft", "10,000 ft and up", settings.highKm, 5..FURTHEST_KM, small, canBeOff = true) { km ->
-            screen.update { it.copy(highKm = km) }
+        Extended(settings.extended, small) { on -> screen.update { it.copy(extended = on) } }
+    }
+}
+
+@Composable
+private fun Extended(on: Boolean, small: Boolean, onChange: (Boolean) -> Unit) {
+    OneRow(2, 3, Modifier.toggleable(on, role = Role.Switch, onValueChange = onChange)) {
+        Column(Modifier.weight(1f)) {
+            Text("Extended range", style = text(if (small) 12.5 else 13.5, FontWeight.Medium))
+            Text(
+                "Up to ${Settings.EXTENDED_LOW_KM} km low and ${Settings.EXTENDED_HIGH_KM} km high",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = text(11),
+            )
         }
+        OnOff(on)
     }
 }
 
@@ -241,7 +279,7 @@ private fun Distance(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(rowShape(row, 2))
+            .clip(rowShape(row, 3))
             .background(colours.surfaceBright)
             .padding(horizontal = 14.dp, vertical = if (small) 9.dp else 11.dp),
         Arrangement.spacedBy(if (small) 2.dp else 4.dp),
@@ -261,7 +299,9 @@ private fun Distance(
                 state,
                 onValueChange = {
                     state.value = it
-                    onChange(it.roundToInt().takeIf { stop -> stop in range } ?: 0)
+                    val stop = it.roundToInt().takeIf { stop -> stop in range } ?: 0
+                    // Touching it without moving it keeps a distance that was chosen with Extended range on.
+                    if (stop != km) onChange(stop)
                 },
                 modifier = Modifier.semantics {
                     contentDescription = label

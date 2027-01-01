@@ -362,7 +362,7 @@ private fun TopBar(screen: Screen, example: Boolean, small: Boolean = false) {
         Text("Overhead", style = title(if (small) 22 else 24))
         Mark(22.dp)
         // The small bar has this under the map instead.
-        val summary = if (small || !screen.settings.on) "" else screen.summary("nearby")
+        val summary = if (small || !screen.settings.on) "" else screen.barSummary
         Text(
             summary,
             Modifier.weight(1f).padding(start = 8.dp),
