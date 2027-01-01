@@ -18,8 +18,7 @@ class CourseMapTest {
         assertEquals(2, outerRingKm(0.3))
         assertEquals(10, outerRingKm(9.0))
         assertEquals(20, outerRingKm(9.5))
-        assertEquals(100, outerRingKm(80.0))
-        assertEquals(120, outerRingKm(100.0))
+        assertEquals(60, outerRingKm(40.0))
     }
 
     @Test

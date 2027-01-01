@@ -195,22 +195,22 @@ class ScreenshotTest {
                 altitudeFt = 5_000, track = 165.0, category = "A3",
             ),
             Plane(
-                "000002", Position(-37.640, 144.790), "AAA102", type = "C-130J Hercules",
+                "000002", Position(-37.697, 144.847), "AAA102", type = "C-130J Hercules",
                 altitudeFt = 12_400, track = 340.0, military = true,
             ),
-            Plane("000003", Position(-37.905, 145.120), type = "Cessna 172S", altitudeFt = 2_800, track = 75.0, category = "A1"),
-            Plane("000004", Position(-37.755, 145.035), "POL30", type = "Police helicopter", altitudeFt = 1_600, track = 215.0, category = "A7"),
+            Plane("000003", Position(-37.873, 145.067), type = "Cessna 172S", altitudeFt = 2_800, track = 75.0, category = "A1"),
+            Plane("000004", Position(-37.773, 145.010), "POL30", type = "Police helicopter", altitudeFt = 1_600, track = 215.0, category = "A7"),
             Plane(
-                "000005", Position(-37.930, 144.780), "AAA103", type = "Airbus A320",
+                "000005", Position(-37.890, 144.840), "AAA103", type = "Airbus A320",
                 altitudeFt = 18_900, track = 40.0, category = "A3",
             ),
-            Plane("000006", Position(-37.735, 145.190), type = "Diamond DA40", altitudeFt = 4_200, track = 290.0, category = "A1"),
+            Plane("000006", Position(-37.760, 145.113), type = "Diamond DA40", altitudeFt = 4_200, track = 290.0, category = "A1"),
         )
 
-        /** Straight behind it, and about 9 km long. */
+        /** Straight behind it, and about 6 km long. */
         private fun trailOf(plane: Plane): List<Position> {
             val back = Math.toRadians(plane.track!! + 180)
-            return listOf(Position(plane.position.lat + 0.08 * cos(back), plane.position.lon + 0.1 * sin(back)))
+            return listOf(Position(plane.position.lat + 0.053 * cos(back), plane.position.lon + 0.067 * sin(back)))
         }
     }
 }

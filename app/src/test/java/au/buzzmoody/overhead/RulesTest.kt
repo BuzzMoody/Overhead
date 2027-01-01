@@ -13,6 +13,7 @@ class RulesTest {
     private val midday = Instant.parse("2026-12-29T02:00:00Z")
     private val midnight = Instant.parse("2026-12-29T13:00:00Z")
     private val settings = Settings()
+    private val farHigh = Settings(chosenHighKm = 30, extended = true)
 
     private fun plane(hex: String = "a", ft: Int? = 3_000, callsign: String? = null, military: Boolean = false) =
         Plane(hex, home, callsign = callsign, altitudeFt = ft, military = military)
@@ -21,13 +22,13 @@ class RulesTest {
     fun `low planes have to be closer than high ones`() {
         assertTrue(settings.allows(plane(), 10.0, daytime = true))
         assertFalse(settings.allows(plane(), 10.1, daytime = true))
-        assertTrue(settings.allows(plane(ft = 38_000), 30.0, daytime = true))
-        assertFalse(settings.allows(plane(ft = 38_000), 30.1, daytime = true))
+        assertTrue(settings.allows(plane(ft = 38_000), 20.0, daytime = true))
+        assertFalse(settings.allows(plane(ft = 38_000), 20.1, daytime = true))
     }
 
     @Test
     fun `high planes can be turned off`() {
-        val lowOnly = settings.copy(highKm = 0)
+        val lowOnly = settings.copy(chosenHighKm = 0)
         assertEquals(10, lowOnly.furthestKm)
         assertTrue(lowOnly.allows(plane(), 10.0, daytime = true))
         assertFalse(lowOnly.allows(plane(ft = 38_000), 0.1, daytime = true))
@@ -35,11 +36,33 @@ class RulesTest {
     }
 
     @Test
+    fun `distances stop at the limits`() {
+        val far = settings.copy(chosenLowKm = 100, chosenHighKm = 100)
+        assertEquals(10 to 20, far.lowKm to far.highKm)
+        assertFalse(far.allows(plane(), 10.1, daytime = true))
+        assertFalse(far.allows(plane(ft = 38_000), 20.1, daytime = true))
+
+        val extended = far.copy(extended = true)
+        assertEquals(20 to 40, extended.lowKm to extended.highKm)
+        assertTrue(extended.allows(plane(), 20.0, daytime = true))
+        assertTrue(extended.allows(plane(ft = 38_000), 40.0, daytime = true))
+        assertFalse(extended.allows(plane(ft = 38_000), 40.1, daytime = true))
+    }
+
+    @Test
+    fun `extended range only raises the limits`() {
+        val near = settings.copy(chosenLowKm = 3, chosenHighKm = 0)
+        val extended = near.copy(extended = true)
+        assertEquals(3 to 0, extended.lowKm to extended.highKm)
+        assertEquals(near, extended.copy(extended = false))
+    }
+
+    @Test
     fun `lists the planes in range with the closest first`() {
         fun away(hex: String, km: Double, ft: Int) = Sighting(
             Plane(hex, Position(home.lat + km / 111.2, home.lon), altitudeFt = ft), home,
         )
-        val sky = listOf(away("high", 25.0, 30_000), away("low", 4.0, 3_000), away("too far", 25.0, 3_000))
+        val sky = listOf(away("high", 15.0, 30_000), away("low", 4.0, 3_000), away("too far", 15.0, 3_000))
         val nearby = Nearby(home, sky, LocalTime.NOON)
         assertEquals(listOf("low", "high"), nearby.inRange(settings).map { it.plane.hex })
     }
@@ -133,7 +156,7 @@ class RulesTest {
 
     private fun Spotter.look(minute: Long, vararg planes: Plane): Pair<Int, Set<String>> {
         val now = midday + Duration.ofMinutes(minute)
-        return pick(planes.toList(), home, settings, now).size to takeGone(now)
+        return pick(planes.toList(), home, farHigh, now).size to takeGone(now)
     }
 
     /** About this far north of home. */
@@ -220,7 +243,7 @@ class RulesTest {
         val high = listOf(plane(km = 8.0, ft = 30_000))
         assertEquals(1, spotter.pick(high, home, settings, midday).size)
         val later = midday + Duration.ofMinutes(1)
-        assertEquals(0, spotter.pick(high, home, settings.copy(highKm = 5), later).size)
+        assertEquals(0, spotter.pick(high, home, settings.copy(chosenHighKm = 5), later).size)
         assertEquals(setOf("a"), spotter.takeGone(later))
     }
 
@@ -230,7 +253,7 @@ class RulesTest {
         val high = plane(km = 5.0, ft = 38_000)
         assertEquals(1, spotter.look(0, high).first)
         val soon = midday + Duration.ofMinutes(1)
-        assertEquals(0, spotter.pick(listOf(high), home, settings.copy(highKm = 0), soon).size)
+        assertEquals(0, spotter.pick(listOf(high), home, settings.copy(chosenHighKm = 0), soon).size)
         assertEquals(setOf("a"), spotter.takeGone(soon))
     }
 

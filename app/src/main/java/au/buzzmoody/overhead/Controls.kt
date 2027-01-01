@@ -52,6 +52,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -222,18 +223,35 @@ fun Summary(screen: Screen, onOpen: () -> Unit) {
 @Composable
 fun HowClose(screen: Screen, small: Boolean = false) = Group("How close") { Distances(screen, small) }
 
-private const val FURTHEST_KM = 100
-
 @Composable
 fun Distances(screen: Screen, small: Boolean) {
     val settings = screen.settings
     Rows {
-        Distance(0, "Low aircraft", "Under 10,000 ft", settings.lowKm, 2..FURTHEST_KM, small) { km ->
-            screen.update { it.copy(lowKm = km) }
+        // The sliders start again when their limits change, as they only take a new range or distance at the start.
+        key(settings.extended) {
+            Distance(0, "Low aircraft", "Under 10,000 ft", settings.lowKm, 2..settings.mostLowKm, small) { km ->
+                screen.update { it.copy(chosenLowKm = km) }
+            }
+            Distance(1, "High aircraft", "10,000 ft and up", settings.highKm, 5..settings.mostHighKm, small, canBeOff = true) { km ->
+                screen.update { it.copy(chosenHighKm = km) }
+            }
         }
-        Distance(1, "High aircraft", "10,000 ft and up", settings.highKm, 5..FURTHEST_KM, small, canBeOff = true) { km ->
-            screen.update { it.copy(highKm = km) }
+        Extended(settings.extended, small) { on -> screen.update { it.copy(extended = on) } }
+    }
+}
+
+@Composable
+private fun Extended(on: Boolean, small: Boolean, onChange: (Boolean) -> Unit) {
+    OneRow(2, 3, Modifier.toggleable(on, role = Role.Switch, onValueChange = onChange)) {
+        Column(Modifier.weight(1f)) {
+            Text("Extended range", style = text(if (small) 12.5 else 13.5, FontWeight.Medium))
+            Text(
+                "Up to ${Settings.EXTENDED_LOW_KM} km low and ${Settings.EXTENDED_HIGH_KM} km high",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = text(11),
+            )
         }
+        OnOff(on)
     }
 }
 
@@ -256,7 +274,7 @@ private fun Distance(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(rowShape(row, 2))
+            .clip(rowShape(row, 3))
             .background(colours.surfaceBright)
             .padding(horizontal = 14.dp, vertical = if (small) 9.dp else 11.dp),
         Arrangement.spacedBy(if (small) 2.dp else 4.dp),
@@ -276,7 +294,9 @@ private fun Distance(
                 state,
                 onValueChange = {
                     state.value = it
-                    onChange(it.roundToInt().takeIf { stop -> stop in range } ?: 0)
+                    val stop = it.roundToInt().takeIf { stop -> stop in range } ?: 0
+                    // Touching it without moving it keeps a distance that was chosen with Extended range on.
+                    if (stop != km) onChange(stop)
                 },
                 modifier = Modifier.semantics {
                     contentDescription = label

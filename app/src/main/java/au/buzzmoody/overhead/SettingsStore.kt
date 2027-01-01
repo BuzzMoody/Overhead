@@ -13,8 +13,9 @@ class SettingsStore private constructor(context: Context) {
             Settings(
                 on = saved.getBoolean("on", it.on),
                 paused = saved.getBoolean("paused", it.paused),
-                lowKm = saved.getInt("lowKm", it.lowKm),
-                highKm = saved.getInt("highKm", it.highKm),
+                chosenLowKm = saved.getInt("lowKm", it.chosenLowKm),
+                chosenHighKm = saved.getInt("highKm", it.chosenHighKm),
+                extended = saved.getBoolean("extended", it.extended),
                 nightLowCommercial = saved.getBoolean("nightLowCommercial", it.nightLowCommercial),
                 nightMilitary = saved.getBoolean("nightMilitary", it.nightMilitary),
                 nightPolice = saved.getBoolean("nightPolice", it.nightPolice),
@@ -31,8 +32,9 @@ class SettingsStore private constructor(context: Context) {
         saved.edit {
             putBoolean("on", new.on)
             putBoolean("paused", new.paused)
-            putInt("lowKm", new.lowKm)
-            putInt("highKm", new.highKm)
+            putInt("lowKm", new.chosenLowKm)
+            putInt("highKm", new.chosenHighKm)
+            putBoolean("extended", new.extended)
             putBoolean("nightLowCommercial", new.nightLowCommercial)
             putBoolean("nightMilitary", new.nightMilitary)
             putBoolean("nightPolice", new.nightPolice)
