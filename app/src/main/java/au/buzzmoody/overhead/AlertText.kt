@@ -9,13 +9,6 @@ private const val KM_PER_NAUTICAL_MILE = 1.852
 data class AlertText(val title: String, val short: String, val full: String)
 
 fun Sighting.toText(): AlertText {
-    val name = plane.name
-    val label = when (plane.kind) {
-        Kind.MILITARY -> "Military: "
-        Kind.POLICE -> "Police: "
-        else -> ""
-    }.takeIf { plane.type != null }.orEmpty()
-
     val destination = leg?.let { " to ${it.to.place}" }.orEmpty()
     val away = if (distanceKm < 1) "under 1 km" else "${distanceKm.roundToInt()} km"
     val up = degreesUp?.let { " ${it.roundToInt()}° up," }.orEmpty()
@@ -42,7 +35,7 @@ fun Sighting.toText(): AlertText {
     val direction = compass(bearing).let { if ('-' in it) compassLetters(bearing) else it }
     val short = listOfNotNull(sentence("$direction,$up $away"), altitude).joinToString(". ")
 
-    return AlertText(label + name + destination, short, full)
+    return AlertText(plane.title + destination, short, full)
 }
 
 val Plane.name: String
@@ -52,7 +45,19 @@ val Plane.name: String
         else -> "Aircraft"
     }
 
-private val Plane.height get() = altitudeFt?.let { String.format(Locale.ENGLISH, "%,d ft", it) }
+/** With what kind it is, if its name doesn't already say. */
+val Plane.title: String
+    get() = when {
+        type == null -> ""
+        kind == Kind.MILITARY -> "Military: "
+        kind == Kind.POLICE -> "Police: "
+        else -> ""
+    } + name
+
+private val Plane.height get() = altitudeFt?.let(::feet)
+
+/** Such as "14,325 ft". */
+fun feet(height: Int): String = String.format(Locale.ENGLISH, "%,d ft", height)
 
 /** For the app's list, such as "NE · 3° up · 1,600 ft". */
 val Sighting.whereToLook: String

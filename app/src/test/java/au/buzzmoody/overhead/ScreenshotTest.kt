@@ -22,8 +22,10 @@ import androidx.window.layout.WindowLayoutInfo
 import androidx.window.testing.layout.FoldingFeature
 import androidx.window.testing.layout.TestWindowLayoutInfo
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
+import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.cos
@@ -31,6 +33,7 @@ import kotlin.math.sin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import org.junit.After
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
@@ -51,12 +54,16 @@ import org.robolectric.shadows.ShadowLooper
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], shadows = [SavedMaps::class, Folds::class])
+@Config(sdk = [36], shadows = [SavedMaps::class, Folds::class, StoppedClock::class])
 class ScreenshotTest {
     private val app: Application = RuntimeEnvironment.getApplication()
 
+    private val usualZone = TimeZone.getDefault()
+
     @Before
     fun `set up a made-up sky`() {
+        // So that what was yesterday doesn't depend on where the computer is.
+        TimeZone.setDefault(TimeZone.getTimeZone("Australia/Melbourne"))
         shadowOf(app).grantPermissions(
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -68,7 +75,11 @@ class ScreenshotTest {
         SettingsStore.of(app).update { Settings(on = true) }
         (WatchService.currentNearby as MutableStateFlow).value = 
             Nearby(MELBOURNE, SKY.map { Sighting(it, MELBOURNE, trailOf(it)) }, LocalTime.of(10, 42))
+        (PastAlerts.of(app).all as MutableStateFlow).value = PAST
     }
+
+    @After
+    fun `put the time zone back`() = TimeZone.setDefault(usualZone)
 
     @Test
     @Config(qualifiers = "w412dp-h915dp-notnight-320dpi")
@@ -183,13 +194,13 @@ class ScreenshotTest {
         return changed > MOST_CHANGED
     }
 
-    private companion object {
-        const val MOST_CHANGED = 20
+    companion object {
+        private const val MOST_CHANGED = 20
         val MORNING: Instant = Instant.parse("2026-12-29T23:42:00Z")
-        val MELBOURNE = Position(-37.81, 144.96)
+        private val MELBOURNE = Position(-37.81, 144.96)
 
         /** Not real flights. */
-        val SKY = listOf(
+        private val SKY = listOf(
             Plane(
                 "000001", Position(-37.700, 144.900), "AAA101", type = "Boeing 737-800",
                 altitudeFt = 5_000, track = 165.0, category = "A3",
@@ -206,6 +217,26 @@ class ScreenshotTest {
             ),
             Plane("000006", Position(-37.760, 145.113), type = "Diamond DA40", altitudeFt = 4_200, track = 290.0, category = "A1"),
         )
+
+        /** Not real flights either. */
+        private val PAST = listOf(
+            past(9, Shape.AIRLINER, "Boeing 737-800", "Perth", 14_300, "W", 12),
+            past(24, Shape.LIGHT_PLANE, "Cessna 172S", null, 2_800, "SE", 8),
+            past(41, Shape.AIRLINER, "Airbus A330-300", "Singapore", 21_000, "NW", 17),
+            past(72, Shape.AIRLINER, "Dash 8 Q400", "Mildura", 8_400, "NW", 9),
+            past(125, Shape.AIRLINER, "Airbus A320", "Adelaide", 24_600, "W", 18),
+            past(138, Shape.HELICOPTER, "Robinson R44", null, 1_500, "S", 4),
+            past(185, Shape.AIRLINER, "Boeing 737-800", "Sydney", 16_200, "NE", 19),
+            past(222, Shape.LIGHT_PLANE, "Diamond DA40", null, 4_200, "E", 7),
+            past(251, Shape.HELICOPTER, "Police helicopter", null, 1_400, "NE", 6),
+            past(664, Shape.HELICOPTER, "Police helicopter", null, 1_200, "N", 5),
+            past(781, Shape.MILITARY, "C-130J Hercules", null, 6_000, "S", 9),
+            past(846, Shape.AIRLINER, "Boeing 737-800", "Launceston", 7_200, "SE", 10),
+            past(905, Shape.AIRLINER, "Airbus A380", "Dubai", 19_800, "W", 16),
+        )
+
+        private fun past(minutes: Long, shape: Shape, name: String, to: String?, height: Int, direction: String, km: Int) =
+            PastAlert(MORNING - Duration.ofMinutes(minutes), "past$minutes", shape, name, to, height, direction, km, MELBOURNE)
 
         /** Straight behind it, and about 6 km long. */
         private fun trailOf(plane: Plane): List<Position> {
@@ -229,6 +260,13 @@ class SavedMaps {
     companion object {
         @Volatile var missing: String? = null
     }
+}
+
+/** So that how long ago the alerts were is always the same. */
+@Implements(Ticker::class)
+class StoppedClock {
+    @Implementation
+    fun times(): Flow<Instant> = flowOf(ScreenshotTest.MORNING)
 }
 
 /** Says that the screen is folded across the middle, if a test asks for that. */

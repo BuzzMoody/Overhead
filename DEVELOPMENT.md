@@ -23,6 +23,7 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 | `Sky.kt` | Distances, directions, and whether the sun is up |
 | `AlertText.kt` | The words of an alert |
 | `Alerts.kt` | Notifications |
+| `Earlier.kt`, `EarlierList.kt` | Saves the alerts from the last day, and lists them on the screen |
 | `SettingsStore.kt` | Saves the settings |
 | `MainActivity.kt` | Starts the screen, and asks for permissions |
 | `Layouts.kt` | Lays the screen out for phones, open and half-open Folds, and tablets |
@@ -70,6 +71,17 @@ Turning off **Watch for aircraft** clears them all.
 
 Android clears any alert after 30 minutes, in case the app is stopped and can't. That includes an aircraft that is still
 circling, which won't alert again until it has been away for half an hour.
+
+## Past alerts
+
+Each alert is added to `alerts.json` as it's sent, with what it said, so the list doesn't ask the internet for anything.
+It's in the folder that Android leaves out of backups. Anything older than 24 hours is taken out at the next check or the next
+time the app starts. Example alerts aren't saved.
+
+An aircraft that's still in range is left out of **Earlier**, as the app already lists it. It shows there once it has gone.
+
+The position that's saved is the aircraft's, rounded to about 10 km. With the direction and distance, an exact one would
+give away where you were. ADS-B Exchange needs it, because its links to the past don't move the map to the aircraft.
 
 ## Pausing
 
@@ -192,8 +204,9 @@ Yellow and ink, like the signs at an airport, with aircraft as the shapes you'd 
   for one short line, such as "SW, 20° up, 12 km. 14,325 ft".
 - **Screens** use Material 3 components, and `arranged` in `Layouts.kt` picks how they're laid out. A phone has one column.
   An open Fold has the map and the closest aircraft on the left and the settings on the right, with the gap on the crease.
-  Half open on a table, it has the map above the crease and the settings below. Tablets get the list, map and settings
-  side by side if they're wide enough. Otherwise the list and settings share a side, or go under the map in portrait.
+  Half open on a table, it has the map above the crease and the settings below. Tablets get the lists, map and settings
+  side by side if they're wide enough. Otherwise the lists and settings share a side, or go under the map in portrait. The
+  latest few alerts go wherever there's room, and **Show all** opens the rest.
 
 ## Build it
 
@@ -217,9 +230,10 @@ of the usual checks, so an out-of-date one can't be merged unnoticed. Updating C
 
 If you add a screen or a kind of alert that people should know about, add a screenshot of it.
 
-The aircraft are made up and the place is the middle of Melbourne. Don't use your own location, airlines' logos or
-aircraft photos. The maps can't be drawn there, so they're pictures in `app/src/test/resources/maps`, in OpenFreeMap's
-style. Replace those if the app's map style changes. If the map changes size, the test says which picture it needs.
+The aircraft and alerts are made up, the place is the middle of Melbourne and the time is always the same. Don't use
+your own location, airlines' logos or aircraft photos. The maps can't be drawn there, so they're pictures in
+`app/src/test/resources/maps`, in OpenFreeMap's style. Replace those if the app's map style changes. If the map changes
+size, the test says which picture it needs.
 
 ## Release it
 

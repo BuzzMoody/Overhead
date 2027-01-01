@@ -5,16 +5,16 @@ shows its notifications.
 
 <p align="center">
   <img src=".github/screenshots/alert.png" width="48%" alt="An alert for a Boeing 737-800 to Perth, which says to look west and shows its course on a map">
-  <img src=".github/screenshots/open-fold.png" width="48%" alt="Overhead on an open foldable phone, with a map and list of the aircraft around you on the left and the settings on the right">
+  <img src=".github/screenshots/open-fold.png" width="48%" alt="Overhead on an open foldable phone, with a map and list of the aircraft around you on the left, and the settings and past alerts on the right">
 </p>
 <p align="center">
-  <img src=".github/screenshots/phone.png" width="32%" alt="Overhead on a phone, with the map above the settings">
+  <img src=".github/screenshots/phone.png" width="32%" alt="Overhead on a phone, with the map above the latest alerts and the settings">
   <img src=".github/screenshots/phone-dark.png" width="32%" alt="The same screen in dark mode">
   <img src=".github/screenshots/phone-quiet.png" width="32%" alt="The same screen in Do Not Disturb, which says that alerts are off until it ends">
 </p>
 <p align="center">
-  <img src=".github/screenshots/half-open-fold.png" width="38%" alt="Overhead on a half-open foldable, with the map above the crease and the settings below it">
-  <img src=".github/screenshots/tablet.png" width="59%" alt="Overhead on a tablet, with the list of aircraft, the map and the settings side by side">
+  <img src=".github/screenshots/half-open-fold.png" width="38%" alt="Overhead on a half-open foldable, with the map above the crease, and the settings and latest alerts below it">
+  <img src=".github/screenshots/tablet.png" width="59%" alt="Overhead on a tablet, with the lists of aircraft and past alerts, the map and the settings side by side">
 </p>
 <p align="center"><sub>Simulated, with made-up aircraft. Maps © OpenMapTiles, data from
 <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</sub></p>
@@ -31,6 +31,8 @@ shows its notifications.
 - **Shows every aircraft near you** on a map in the app, with a list of the ones in range. Tap one to see its course, or to
   open it on ADS-B Exchange. The faint ones are too far away to alert for. It checks as soon as you open the app, then every
   20 seconds while it's open.
+- **Remembers what flew over.** Under **Earlier** are your alerts from the last 12 or 24 hours, whichever you choose: what each
+  aircraft was, where it was going, how high it was and how long ago. Tap one to see it on ADS-B Exchange as it was then.
 - **Fits your screen,** whether that's a phone, a foldable that's open or standing half open on a table, or a tablet.
 - **Links to the flight.** Tap an alert to open that aircraft on [ADS-B Exchange](https://globe.adsbexchange.com/).
 - **Lets you choose how close.** Low aircraft, under 10,000 ft, count within 10 km, and higher ones within 20 km. You can
@@ -87,6 +89,8 @@ find photos and destinations, it also asks [hexdb.io](https://hexdb.io) about ea
 that airline's routes and logo. It asks GitHub for new versions of the app as well. Some photos load from Planespotters.net.
 Maps come from [OpenFreeMap](https://openfreemap.org), and satellite pictures from [EOX](https://cloudless.eox.at).
 They can tell roughly which area you're in from the parts of the map that are fetched. Nothing else leaves your phone.
+
+Your alerts from the last 24 hours are kept on your phone, and left out of its backups. Older ones are deleted.
 
 ## Help
 

@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -58,7 +60,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -75,6 +79,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -371,6 +376,35 @@ fun <T> OneOf(options: List<Pair<T, String>>, chosen: T, onChoose: (T) -> Unit) 
     }
 }
 
+/** A smaller one, for beside or on top of something else. It's taller than it looks, so that it's easy to tap. */
+@Composable
+fun <T> SmallOneOf(options: List<Pair<T, String>>, chosen: T, back: Color, shadow: Dp = 0.dp, onChoose: (T) -> Unit) {
+    val colours = MaterialTheme.colorScheme
+    Box(Modifier.height(48.dp), Alignment.Center) {
+        Box(Modifier.matchParentSize().padding(vertical = 7.dp).shadow(shadow, CircleShape).background(back, CircleShape))
+        Row(Modifier.padding(horizontal = 3.dp).selectableGroup()) {
+            for ((option, label) in options) {
+                val on = option == chosen
+                Box(
+                    Modifier
+                        .height(48.dp)
+                        .selectable(on, interactionSource = null, indication = null, role = Role.RadioButton) { onChoose(option) },
+                    Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        Modifier
+                            .background(if (on) colours.primary else Color.Transparent, CircleShape)
+                            .padding(horizontal = 11.dp, vertical = 6.dp),
+                        color = if (on) colours.onPrimary else colours.onSurface,
+                        style = text(12, if (on) FontWeight.SemiBold else FontWeight.Medium),
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun AfterSunset(screen: Screen) {
     val settings = screen.settings
@@ -402,15 +436,13 @@ private fun Toggle(row: Int, label: String, shape: Shape, on: Boolean, onChange:
 
 /** All of them, and it scrolls. */
 @Composable
-fun PlaneList(screen: Screen, modifier: Modifier = Modifier, onChoose: () -> Unit = {}) {
+fun PlaneList(screen: Screen, modifier: Modifier = Modifier, onChoose: () -> Unit = {}) =
+    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(GAP)) { inRange(screen, onChoose) }
+
+fun LazyListScope.inRange(screen: Screen, onChoose: () -> Unit = {}) {
     val planes = screen.inRange
-    if (planes.isEmpty()) {
-        NoPlanes()
-        return
-    }
-    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(GAP)) {
-        itemsIndexed(planes, key = { _, it -> it.plane.hex }) { i, plane -> PlaneRow(screen, plane, i, planes.size, false, onChoose) }
-    }
+    if (planes.isEmpty()) item { NoPlanes() }
+    itemsIndexed(planes, key = { _, it -> it.plane.hex }) { i, plane -> PlaneRow(screen, plane, i, planes.size, false, onChoose) }
 }
 
 /** Only the closest. */
@@ -422,9 +454,13 @@ fun ShortPlaneList(screen: Screen, most: Int) {
 }
 
 @Composable
-private fun NoPlanes() = OneRow(0, 1) {
+private fun NoPlanes() = Nothing("No aircraft in range right now")
+
+/** Where a list would be, if there were anything in it. */
+@Composable
+fun Nothing(words: String) = OneRow(0, 1) {
     Text(
-        "No aircraft in range right now",
+        words,
         Modifier.weight(1f).padding(vertical = 8.dp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
@@ -551,7 +587,7 @@ fun Popup(heading: String, sheet: Boolean, onClose: () -> Unit, content: @Compos
 
 // ---- Building blocks
 
-private val GAP = 2.dp
+val GAP = 2.dp
 
 @Composable
 fun Heading(words: String, modifier: Modifier = Modifier) = Text(
@@ -581,7 +617,7 @@ private fun rowShape(row: Int, of: Int): RoundedCornerShape {
 
 /** What happens when it's tapped is in [modifier]. A [chosen] row has a yellow edge. */
 @Composable
-private fun OneRow(
+fun OneRow(
     row: Int,
     of: Int,
     modifier: Modifier = Modifier,

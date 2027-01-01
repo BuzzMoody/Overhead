@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -77,13 +78,14 @@ fun arranged(width: Float, height: Float, folds: Boolean, standing: Boolean): Ar
 }
 
 /** What opens over the screen. */
-private enum class Opened { SOURCES, NEARBY }
+private enum class Opened { SOURCES, NEARBY, EARLIER }
 
 @Composable
 fun Layouts(screen: Screen, fold: FoldingFeature?) {
     var opened by rememberSaveable { mutableStateOf<Opened?>(null) }
     val showSources = { opened = Opened.SOURCES }
     val showNearby = { opened = Opened.NEARBY }
+    val showEarlier = { opened = Opened.EARLIER }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         BoxWithConstraints {
@@ -94,16 +96,16 @@ fun Layouts(screen: Screen, fold: FoldingFeature?) {
             Box(Modifier.windowInsetsPadding(edges.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))) {
                 val bottom = edges.asPaddingValues().calculateBottomPadding().coerceAtLeast(16.dp)
                 when (arranged) {
-                    Arranged.PHONE -> Phone(screen, bottom, showNearby, showSources)
-                    Arranged.BOOK -> Book(screen, bottom, showNearby, showSources)
+                    Arranged.PHONE -> Phone(screen, bottom, showNearby, showEarlier, showSources)
+                    Arranged.BOOK -> Book(screen, bottom, showNearby, showEarlier, showSources)
                     Arranged.TABLETOP -> {
                         val top = edges.asPaddingValues().calculateTopPadding()
                         val crease = with(LocalDensity.current) { (fold?.bounds?.centerY() ?: 0).toDp() }
-                        Tabletop(screen, bottom, crease - top, showSources)
+                        Tabletop(screen, bottom, crease - top, showEarlier, showSources)
                     }
                     Arranged.WIDE -> Wide(screen, bottom, showSources)
                     Arranged.WIDEST -> Widest(screen, bottom, showSources)
-                    Arranged.TALL -> Tall(screen, bottom, showNearby, showSources)
+                    Arranged.TALL -> Tall(screen, bottom, showNearby, showEarlier, showSources)
                 }
             }
             when (opened) {
@@ -116,6 +118,7 @@ fun Layouts(screen: Screen, fold: FoldingFeature?) {
                     PlaneList(screen, onChoose = { opened = null })
                     Hint("Tap an aircraft to highlight it on the map.")
                 }
+                Opened.EARLIER -> Popup(EARLIER_HEADING, sheet = arranged == Arranged.PHONE, { opened = null }) { EarlierList(screen) }
                 null -> {}
             }
         }
@@ -123,7 +126,7 @@ fun Layouts(screen: Screen, fold: FoldingFeature?) {
 }
 
 @Composable
-private fun Phone(screen: Screen, bottom: Dp, showNearby: () -> Unit, showSources: () -> Unit) {
+private fun Phone(screen: Screen, bottom: Dp, showNearby: () -> Unit, showEarlier: () -> Unit, showSources: () -> Unit) {
     Column {
         Row(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp),
@@ -145,6 +148,7 @@ private fun Phone(screen: Screen, bottom: Dp, showNearby: () -> Unit, showSource
                 Radar(screen, Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp).fillMaxWidth().aspectRatio(4 / 3f), 22.dp)
                 Summary(screen, showNearby)
             }
+            Earlier(screen, most = 3, showEarlier)
             HowClose(screen, small = true)
             Sounds(screen)
             AfterSunset(screen)
@@ -157,7 +161,7 @@ private fun Phone(screen: Screen, bottom: Dp, showNearby: () -> Unit, showSource
 }
 
 @Composable
-private fun Book(screen: Screen, bottom: Dp, showNearby: () -> Unit, showSources: () -> Unit) {
+private fun Book(screen: Screen, bottom: Dp, showNearby: () -> Unit, showEarlier: () -> Unit, showSources: () -> Unit) {
     Column {
         TopBar(screen, example = false)
         // The halves are the same width, so that the gap is where the screen folds.
@@ -191,13 +195,14 @@ private fun Book(screen: Screen, bottom: Dp, showNearby: () -> Unit, showSources
                 HowClose(screen)
                 Sounds(screen)
                 AfterSunset(screen)
+                Earlier(screen, most = 4, showEarlier)
             }
         }
     }
 }
 
 @Composable
-private fun Tabletop(screen: Screen, bottom: Dp, crease: Dp, showSources: () -> Unit) {
+private fun Tabletop(screen: Screen, bottom: Dp, crease: Dp, showEarlier: () -> Unit, showSources: () -> Unit) {
     Column {
         Column(Modifier.height(crease - CREASE / 2)) {
             TopBar(screen, example = true, small = true)
@@ -215,6 +220,7 @@ private fun Tabletop(screen: Screen, bottom: Dp, crease: Dp, showSources: () -> 
             }
             Settled(Modifier.weight(1f), gap = 10.dp, bottom = { LinkRow(SOURCES_HEADING, onClick = showSources) }) {
                 AfterSunset(screen)
+                Earlier(screen, most = 2, showEarlier)
             }
         }
     }
@@ -225,17 +231,24 @@ private val CREASE = 22.dp
 
 @Composable
 private fun Wide(screen: Screen, bottom: Dp, showSources: () -> Unit) {
-    var list by rememberSaveable { mutableStateOf(false) }
+    var side by rememberSaveable { mutableStateOf(Side.RULES) }
     Column {
         TopBar(screen, example = true)
         Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = bottom), Arrangement.spacedBy(18.dp)) {
             RadarOrPaused(screen, Modifier.weight(1f).fillMaxHeight(), 24.dp, tall = false)
             Column(Modifier.width(SIDE), Arrangement.spacedBy(12.dp)) {
-                OneOf(listOf(false to "Rules", true to "In range (${screen.inRange.size})"), list) { list = it }
-                if (list) {
-                    PlaneList(screen)
-                } else {
-                    Settled(gap = 14.dp) {
+                OneOf(
+                    listOf(
+                        Side.RULES to "Rules",
+                        Side.NEARBY to "In range (${screen.inRange.size})",
+                        Side.EARLIER to EARLIER_HEADING,
+                    ),
+                    side,
+                ) { side = it }
+                when (side) {
+                    Side.NEARBY -> PlaneList(screen)
+                    Side.EARLIER -> EarlierList(screen)
+                    Side.RULES -> Settled(gap = 14.dp) {
                         screen.notices()
                         Distances(screen, small = true)
                         Sounds(screen)
@@ -248,6 +261,9 @@ private fun Wide(screen: Screen, bottom: Dp, showSources: () -> Unit) {
     }
 }
 
+/** What's beside the map when there's only room for one thing. */
+private enum class Side { RULES, NEARBY, EARLIER }
+
 /** Wide enough for the settings, however wide the screen is. */
 private val SIDE = 324.dp
 
@@ -256,11 +272,15 @@ private fun Widest(screen: Screen, bottom: Dp, showSources: () -> Unit) {
     Column {
         TopBar(screen, example = true)
         Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = bottom), Arrangement.spacedBy(18.dp)) {
-            if (screen.settings.on) {
-                Column(Modifier.width(262.dp)) {
-                    Heading("In range · ${screen.inRange.size}", Modifier.padding(start = 6.dp, bottom = 10.dp))
-                    PlaneList(screen, Modifier.weight(1f, fill = false))
-                    Hint("Tap any aircraft to highlight its track on the map or open it on ADS-B Exchange.")
+            if (screen.hasEarlier) {
+                LazyColumn(Modifier.width(262.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(GAP)) {
+                    if (screen.settings.on) {
+                        item { Heading("In range · ${screen.inRange.size}", Modifier.padding(start = 12.dp, bottom = 8.dp)) }
+                        inRange(screen)
+                        item { Spacer(Modifier.height(4.dp)) }
+                    }
+                    item { Hours(screen, "$EARLIER_HEADING · ${screen.earlier.size}") }
+                    earlier(screen, narrow = true)
                 }
             }
             RadarOrPaused(screen, Modifier.weight(1f).fillMaxHeight(), 26.dp, tall = true)
@@ -275,7 +295,7 @@ private fun Widest(screen: Screen, bottom: Dp, showSources: () -> Unit) {
 }
 
 @Composable
-private fun Tall(screen: Screen, bottom: Dp, showNearby: () -> Unit, showSources: () -> Unit) {
+private fun Tall(screen: Screen, bottom: Dp, showNearby: () -> Unit, showEarlier: () -> Unit, showSources: () -> Unit) {
     Column {
         TopBar(screen, example = true, small = true)
         Column(Modifier.weight(0.45f).padding(start = 18.dp, end = 18.dp, bottom = 8.dp), Arrangement.spacedBy(6.dp)) {
@@ -304,6 +324,7 @@ private fun Tall(screen: Screen, bottom: Dp, showNearby: () -> Unit, showSources
                             if (screen.inRange.size > 3) ShowAll(showNearby, Modifier.align(Alignment.End))
                         }
                     }
+                    Earlier(screen, most = 5, showEarlier)
                 }
             }
         }
