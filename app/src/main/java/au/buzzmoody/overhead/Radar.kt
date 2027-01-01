@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -36,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
@@ -45,7 +42,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -139,7 +135,7 @@ fun Radar(screen: Screen, modifier: Modifier, corners: Dp) {
         }
         screen.chosen?.let { Chosen(it, onClose = { screen.choose(null) }) }
         Row(Modifier.align(Alignment.BottomStart).padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
-            MapKinds(settings.map) { kind -> screen.update { it.copy(map = kind) } }
+            SmallOneOf(MAPS, settings.map, floating(), shadow = 3.dp) { kind -> screen.update { it.copy(map = kind) } }
             Box(Modifier.weight(1f).padding(bottom = 8.dp), Alignment.BottomEnd) { credited?.let { Credit(it) } }
         }
     }
@@ -168,35 +164,6 @@ private fun mapFor(radar: RadarFrame, here: Position, kind: MapKind): RadarMap? 
 }
 
 private val MAPS = listOf(MapKind.STREETS to "Streets", MapKind.SATELLITE to "Satellite")
-
-/** Taller than it looks, so that it's easy to tap. */
-@Composable
-private fun MapKinds(chosen: MapKind, onChoose: (MapKind) -> Unit) {
-    val colours = MaterialTheme.colorScheme
-    Box(Modifier.height(48.dp), Alignment.Center) {
-        Box(Modifier.matchParentSize().padding(vertical = 7.dp).shadow(3.dp, CircleShape).background(floating(), CircleShape))
-        Row(Modifier.padding(horizontal = 3.dp).selectableGroup()) {
-            for ((kind, label) in MAPS) {
-                val on = kind == chosen
-                Box(
-                    Modifier
-                        .height(48.dp)
-                        .selectable(on, interactionSource = null, indication = null, role = Role.RadioButton) { onChoose(kind) },
-                    Alignment.Center,
-                ) {
-                    Text(
-                        label,
-                        Modifier
-                            .background(if (on) colours.primary else Color.Transparent, CircleShape)
-                            .padding(horizontal = 11.dp, vertical = 6.dp),
-                        color = if (on) colours.onPrimary else colours.onSurface,
-                        style = text(12, if (on) FontWeight.SemiBold else FontWeight.Medium),
-                    )
-                }
-            }
-        }
-    }
-}
 
 /** The maps are free to use as long as they say where they're from. */
 @Composable

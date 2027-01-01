@@ -23,6 +23,8 @@ data class Settings(
     val nightPolice: Boolean = true,
     val map: MapKind = MapKind.STREETS,
     val sound: AlertSound = AlertSound.GLASS,
+    /** How far back the list of past alerts goes. */
+    val earlierHours: Int = 24,
 ) {
     val furthestKm get() = maxOf(lowKm, highKm)
 

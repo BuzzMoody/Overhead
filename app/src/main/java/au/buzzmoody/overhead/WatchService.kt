@@ -54,6 +54,7 @@ class WatchService : LifecycleService() {
     private val routes by lazy { RouteBook(File(cacheDir, "routes")) }
     private val maps by lazy { Maps(this) }
     private val logos by lazy { Logos(this) }
+    private val past by lazy { PastAlerts.of(this) }
     private var watching: Job? = null
 
     // The phone would otherwise sleep between checks once its screen has been off for a while.
@@ -129,6 +130,7 @@ class WatchService : LifecycleService() {
                 CHECK_EVERY * (1 shl failures++.coerceAtMost(3))
             }
             spotter.takeGone(Instant.now()).forEach(alerts::clear)
+            past.forgetOld(Instant.now())
             lifecycleScope.launch { lookForUpdate() }
             rest(wait)
         }
@@ -182,7 +184,9 @@ class WatchService : LifecycleService() {
         val leg = quickly { routes.legFor(sighting.plane) }
         // Photos are big, so only get one that will be shown.
         val photo = if (leg == null || logo.await() == null) quickly { photoOf(sighting.plane) } else null
-        alerts.show(sighting.copy(leg = leg), Extras(photo, map.await(), logo.await()))
+        val complete = sighting.copy(leg = leg)
+        alerts.show(complete, Extras(photo, map.await(), logo.await()))
+        past.add(PastAlert.of(complete, Instant.now()))
     }
 
     private fun photoOf(plane: Plane): LoadedPhoto? {

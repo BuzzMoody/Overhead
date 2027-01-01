@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import java.io.IOException
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -76,6 +77,9 @@ class Screen(
     val nearby: Nearby?,
     /** Why there are no planes, if something is in the way. */
     val problem: String?,
+    /** The alerts from the last day, with the newest first. */
+    val past: List<PastAlert>,
+    val now: Instant,
     /** The plane that was picked on the map or in the list. */
     val chosen: Sighting?,
     val canWatch: Boolean,
@@ -88,6 +92,12 @@ class Screen(
     val notices: @Composable () -> Unit,
 ) {
     val inRange: List<Sighting> = nearby?.inRange(settings).orEmpty()
+
+    /** The past alerts to show. */
+    val earlier: List<PastAlert> = past.earlier(settings.earlierHours, inRange, now)
+
+    /** Whether there's any use for a list of them. */
+    val hasEarlier = settings.on || past.isNotEmpty()
 }
 
 @Composable
@@ -97,6 +107,8 @@ private fun MainScreen() {
     val settings by store.settings.collectAsStateWithLifecycle()
     val problem by WatchService.currentStatus.collectAsStateWithLifecycle()
     val nearby by WatchService.currentNearby.collectAsStateWithLifecycle()
+    val past by remember { PastAlerts.of(context).all }.collectAsStateWithLifecycle()
+    val now by remember { Ticker().times() }.collectAsStateWithLifecycle(Instant.now())
 
     var access by remember { mutableStateOf(Access.of(context)) }
     LifecycleResumeEffect(Unit) {
@@ -113,6 +125,8 @@ private fun MainScreen() {
         settings = settings,
         nearby = nearby.takeIf { settings.on },
         problem = problem,
+        past = past,
+        now = now,
         chosen = nearby.takeIf { settings.on }?.planes?.find { it.plane.hex == chosen },
         canWatch = access.location,
         canAlert = access.notifications,

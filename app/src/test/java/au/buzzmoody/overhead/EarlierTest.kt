@@ -1,0 +1,118 @@
+package au.buzzmoody.overhead
+
+import java.io.File
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class EarlierTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val file get() = File(folder.root, "alerts.json")
+
+    private fun alert(minutesAgo: Long, hex: String = "7c6da0") =
+        PastAlert.of(Alerts.EXAMPLE, NOW - Duration.ofMinutes(minutesAgo)).copy(hex = hex)
+
+    private fun sighting(hex: String) = Alerts.EXAMPLE.copy(plane = Alerts.EXAMPLE.plane.copy(hex = hex))
+
+    @Test
+    fun `it says what the alert said`() {
+        val alert = alert(0)
+        assertEquals("Boeing 737-800", alert.name)
+        assertEquals("To Perth \u00b7 14,325 ft \u00b7 W, 12 km", alert.details())
+        assertEquals("To Perth \u00b7 14,325 ft", alert.details(short = true))
+        val unknown = alert.copy(destination = null, altitudeFt = null, km = 0)
+        assertEquals("W, <1 km", unknown.details(short = true))
+        val police = Alerts.EXAMPLE.copy(plane = Alerts.EXAMPLE.plane.copy(callsign = "POL30"))
+        assertEquals("Police: Boeing 737-800", PastAlert.of(police, NOW).name)
+    }
+
+    @Test
+    fun `it links to where the aircraft was, but only roughly`() = assertEquals(
+        "https://globe.adsbexchange.com/?icao=7c6da0&lat=-37.8&lon=144.8&zoom=10&showTrace=2026-12-29&timestamp=1798587720",
+        alert(0).link,
+    )
+
+    @Test
+    fun `how long ago`() {
+        fun after(seconds: Long) = ago(NOW, NOW.plusSeconds(seconds))
+        assertEquals("Just now", after(-5))
+        assertEquals("Just now", after(59))
+        assertEquals("1 min ago", after(60))
+        assertEquals("59 min ago", after(3599))
+        assertEquals("1 h ago", after(3600))
+        assertEquals("23 h ago", after(86_399))
+    }
+
+    @Test
+    fun `it goes back 12 or 24 hours`() {
+        val alerts = listOf(alert(719), alert(720), alert(1439), alert(1440))
+        assertEquals(alerts.take(1), alerts.earlier(12, emptyList(), NOW))
+        assertEquals(alerts.take(3), alerts.earlier(24, emptyList(), NOW))
+    }
+
+    @Test
+    fun `an aircraft that's still in range isn't listed twice, but its earlier visits are`() {
+        val alerts = listOf(alert(5, "a"), alert(6, "b"), alert(300, "a"))
+        assertEquals(alerts.drop(1), alerts.earlier(24, listOf(sighting("a")), NOW))
+        assertEquals(alerts, alerts.earlier(24, emptyList(), NOW))
+    }
+
+    @Test
+    fun `yesterday starts at midnight where you are`() {
+        val alerts = listOf(alert(10), alert(11 * 60))
+        // 11:42 pm in UTC, and 10:42 am in Melbourne.
+        assertEquals(mapOf("Today" to alerts), alerts.byDay(NOW, ZoneOffset.UTC))
+        val melbourne = ZoneId.of("Australia/Melbourne")
+        assertEquals(mapOf("Today" to alerts.take(1), "Yesterday" to alerts.drop(1)), alerts.byDay(NOW, melbourne))
+    }
+
+    @Test
+    fun `alerts are still there after a restart, newest first`() = runBlocking {
+        val bare = alert(3).copy(destination = null, altitudeFt = null)
+        PastAlerts(file, NOW).run {
+            add(bare)
+            add(alert(2))
+        }
+        assertEquals(listOf(alert(2), bare), PastAlerts(file, NOW).all.value)
+        assertEquals(listOf("alerts.json"), folder.root.list()?.toList())
+    }
+
+    @Test
+    fun `alerts are forgotten after a day, in the file too`() = runBlocking {
+        val past = PastAlerts(file, NOW)
+        past.add(alert(0, "old"))
+        past.add(alert(-60, "new"))
+        past.forgetOld(NOW + Duration.ofHours(24))
+        assertEquals(listOf("new"), past.all.value.map { it.hex })
+        assertFalse("old" in file.readText())
+        assertTrue(PastAlerts(file, NOW + Duration.ofHours(25)).all.value.isEmpty())
+    }
+
+    @Test
+    fun `a damaged file is an empty list, and works again`() = runBlocking {
+        for (damaged in listOf("", "[{\"at\":1", "[{}]", "{}")) {
+            file.writeText(damaged)
+            val past = PastAlerts(file, NOW)
+            assertTrue(past.all.value.isEmpty())
+            past.add(alert(0))
+            assertEquals(1, PastAlerts(file, NOW).all.value.size)
+        }
+    }
+
+    private companion object {
+        val NOW: Instant = Instant.parse("2026-12-29T23:42:00Z")
+    }
+}
