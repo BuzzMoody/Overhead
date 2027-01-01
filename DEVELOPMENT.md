@@ -9,6 +9,7 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 | File | Role |
 | :-- | :-- |
 | `WatchService.kt` | Runs in the background and checks for aircraft. Starts again after a restart or an update |
+| `Quiet.kt` | Tells whether Do Not Disturb or a mode such as Bedtime is on |
 | `PlaneSource.kt` | Gets the aircraft near a position, from adsb.fi |
 | `RouteBook.kt`, `Route.kt` | Looks up where an aircraft is going, and checks that it makes sense |
 | `Photos.kt` | Finds an aircraft's photo |
@@ -74,6 +75,23 @@ false while paused.
 
 Android hides a notification's buttons until it's opened out, so `constant.xml` puts one beside the words. Keep the
 **Watching** channel's importance at low: at the minimum, Android only shows one line without the button.
+
+## Do Not Disturb and Bedtime
+
+Android has one setting for what may interrupt you, and modes such as Bedtime change it too. Any value but "all" counts as
+quiet. Reading it, and hearing when it changes, needs no permission, but Android doesn't say which mode is on. A mode that
+leaves notifications alone and only changes the screen can't be seen.
+
+Going quiet stops the same things as pausing: the checks, the wake lock, the alerts that are showing and the daily look for
+an update. Opening the app starts the checks again for its map, without alerts, until it closes. When the quiet ends, the
+service checks at once and alerts as if it had just started.
+
+The service stays, as it has to be running to hear the change, and Android doesn't let an app start one that uses the
+location from the background. It keeps the type `location` for the same reason: going back to it from `specialUse` in the
+background is refused unless the location is allowed "all the time".
+
+Overhead never asks to be let through Do Not Disturb. It also doesn't post alerts and leave them to be silenced, as a watch
+can still buzz for them.
 
 ## Alert sounds
 

@@ -80,6 +80,8 @@ class Screen(
     val chosen: Sighting?,
     val canWatch: Boolean,
     val canAlert: Boolean,
+    /** Do Not Disturb or a mode such as Bedtime is on, so there are no alerts. */
+    val quiet: Boolean,
     val update: ((Settings) -> Settings) -> Unit,
     val watch: (Boolean) -> Unit,
     val choose: (hex: String?) -> Unit,
@@ -96,6 +98,7 @@ private fun MainScreen() {
     val store = remember { SettingsStore.of(context) }
     val settings by store.settings.collectAsStateWithLifecycle()
     val problem by WatchService.currentStatus.collectAsStateWithLifecycle()
+    val quiet by remember { quiet(context) }.collectAsStateWithLifecycle(isQuiet(context))
     val nearby by WatchService.currentNearby.collectAsStateWithLifecycle()
 
     var access by remember { mutableStateOf(Access.of(context)) }
@@ -115,7 +118,8 @@ private fun MainScreen() {
         problem = problem,
         chosen = nearby.takeIf { settings.on }?.planes?.find { it.plane.hex == chosen },
         canWatch = access.location,
-        canAlert = access.notifications,
+        canAlert = access.notifications && !quiet,
+        quiet = quiet,
         update = store::update,
         watch = { on ->
             store.update { it.copy(on = on, paused = false) }

@@ -32,6 +32,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -45,7 +46,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Looks for planes for as long as it runs, except while paused. Then it only holds the notification to resume with. */
+/**
+ * Looks for planes for as long as it runs, except while paused. Then it only holds the notification to resume with. While
+ * the phone is quiet, it sends no alerts, and only looks while the app is open.
+ */
 class WatchService : LifecycleService() {
     private val store by lazy { SettingsStore.of(this) }
     private val alerts by lazy { Alerts(this) }
@@ -56,9 +60,25 @@ class WatchService : LifecycleService() {
     private val logos by lazy { Logos(this) }
     private var watching: Job? = null
 
+    /** What it was when [watching] started. */
+    private var quiet = false
+    private var quietChanges: BroadcastReceiver? = null
+
     // The phone would otherwise sleep between checks once its screen has been off for a while.
     private val wakeLock by lazy {
         getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "overhead:watching")
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        quietChanges = followQuiet(this) {
+            if (watching != null && quiet != isQuiet(this)) {
+                stopWatching()
+                startWatching()
+                // Starting in the foreground again could be refused, as the app may not be open.
+                alerts.showWatching(quiet)
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -69,28 +89,54 @@ class WatchService : LifecycleService() {
             pause(alerts.paused())
             return START_STICKY
         }
-        try {
-            startForeground(Alerts.WATCHING_ID, alerts.watching(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-        } catch (e: SecurityException) {
-            // Android refuses if the app may no longer use the location.
-            Log.w(TAG, "Couldn't start", e)
+        if (!showWatching()) {
             if (resuming) {
                 pause(alerts.paused("Needs your location", "Tap to open Overhead"))
                 return START_STICKY
             }
-            status.value = "Stopped: Overhead needs your location all the time"
             stopSelf()
             return START_NOT_STICKY
         }
         if (resuming) store.update { it.copy(on = true, paused = false) }
         if (watching == null) {
-            @SuppressLint("WakelockTimeout") // Released in stopWatching.
-            wakeLock.acquire()
             // Any from before a restart, as nothing is keeping track of them.
             alerts.clearAll()
-            watching = lifecycleScope.launch { watch() }
+            startWatching()
         }
         return START_STICKY
+    }
+
+    /** False if Android refuses, because the app may no longer use the location. */
+    private fun showWatching(): Boolean = try {
+        startForeground(Alerts.WATCHING_ID, alerts.watching(isQuiet(this)), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        true
+    } catch (e: SecurityException) {
+        Log.w(TAG, "Couldn't start", e)
+        status.value = "Stopped: Overhead needs your location all the time"
+        false
+    }
+
+    private fun startWatching() {
+        quiet = isQuiet(this)
+        if (!quiet) {
+            @SuppressLint("WakelockTimeout") // Released in stopWatching.
+            wakeLock.acquire()
+        }
+        watching = lifecycleScope.launch { if (quiet) watchWhileOpen() else watch() }
+    }
+
+    /** For the map. The phone can sleep the rest of the time. */
+    private suspend fun watchWhileOpen() = coroutineScope {
+        val open = nearby.subscriptionCount.map { it > 0 }
+        while (true) {
+            open.first { it }
+            val watching = launch { watch() }
+            // It also closes for a moment when the phone unfolds.
+            do open.first { !it } while (withTimeoutOrNull(SOONEST) { open.first { it } } != null)
+            watching.cancelAndJoin()
+            nearby.value = null
+            status.value = null
+        }
     }
 
     /** Stops everything but the service, as Bedtime mode can hide notifications that don't belong to one. */
@@ -112,6 +158,7 @@ class WatchService : LifecycleService() {
 
     override fun onDestroy() {
         stopWatching()
+        quietChanges?.let(::unregisterReceiver)
         super.onDestroy()
     }
 
@@ -147,7 +194,7 @@ class WatchService : LifecycleService() {
 
     /** Once a day, at a time when a notification won't wake you. */
     private suspend fun lookForUpdate() {
-        if (LocalTime.now().hour !in AWAKE) return
+        if (quiet || LocalTime.now().hour !in AWAKE) return
         val updater = Updater.of(this)
         updater.check(every = Updater.DAILY)
         updater.takeUnannounced()?.let(alerts::updateReady)
@@ -169,7 +216,11 @@ class WatchService : LifecycleService() {
 
         // Looks further than it alerts, so that it has seen where a plane came from.
         val planes = withContext(Dispatchers.IO) { source.planesNear(here, settings.furthestKm + LOOK_FURTHER_KM) }
-        for (sighting in spotter.pick(planes, here, settings, Instant.now())) lifecycleScope.launch { alert(sighting) }
+        if (quiet) {
+            spotter.remember(planes, Instant.now())
+        } else {
+            for (sighting in spotter.pick(planes, here, settings, Instant.now())) lifecycleScope.launch { alert(sighting) }
+        }
         nearby.value = Nearby(here, spotter.follow(planes, here), LocalTime.now())
         status.value = null
         return CHECK_EVERY

@@ -10,6 +10,7 @@ shows its notifications.
 <p align="center">
   <img src=".github/screenshots/phone.png" width="32%" alt="Overhead on a phone, with the map above the settings">
   <img src=".github/screenshots/phone-dark.png" width="32%" alt="The same screen in dark mode">
+  <img src=".github/screenshots/phone-quiet.png" width="32%" alt="The same screen in Do Not Disturb, which says that alerts are off until it ends">
 </p>
 <p align="center">
   <img src=".github/screenshots/half-open-fold.png" width="38%" alt="Overhead on a half-open foldable, with the map above the crease and the settings below it">
@@ -40,6 +41,8 @@ shows its notifications.
   with no sound.
 - **Stays quieter at night.** Every aircraft counts in daylight. After sunset, only the kinds you pick do: low commercial,
   military and police aircraft.
+- **Obeys Do Not Disturb and Bedtime.** While either is on, there are no alerts and it stops looking for aircraft, which
+  saves battery and data. It starts again by itself as soon as the mode ends. The map still works whenever you open the app.
 - **Keeps itself up to date.** When there's a new version, tap **Update** and the app does the rest.
 - **Pauses when you want.** Tap **Pause** on its quiet notification and everything stops, to save your battery. Tap
   **Resume** to start again.
@@ -58,6 +61,10 @@ You need a phone with Android 15 or later.
 While it's watching, there's a quiet notification with a **Pause** button. Pausing stops the location, the checks for
 aircraft and new versions, and the alerts. It stays paused, even if your phone restarts, until you tap **Resume** or turn on
 **Watch for aircraft** in the app.
+
+In Do Not Disturb or Bedtime, the notification says **Quiet for now** instead. Any other mode that limits notifications
+counts too, such as one for driving. So does letting some notifications through: Overhead still stays quiet. If your
+Bedtime only changes how the screen looks, Overhead can't tell that it's on, so it keeps watching.
 
 You can hide the notification by turning off **Watching** in the app's notification settings.
 

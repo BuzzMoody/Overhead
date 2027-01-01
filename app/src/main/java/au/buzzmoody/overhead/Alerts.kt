@@ -40,7 +40,7 @@ class Alerts(private val context: Context) {
             listOf(
                 // Any lower, and Android would only show one line without the button.
                 NotificationChannel(WATCHING, "Watching", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Shows while Overhead is looking for aircraft or paused. You can hide it."
+                    description = "Shows while Overhead is looking for aircraft, quiet or paused. You can hide it."
                 },
                 NotificationChannel(UPDATES, "Updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "There's a new version of Overhead"
@@ -165,7 +165,21 @@ class Alerts(private val context: Context) {
         return Notification.Action.Builder(null as Icon?, "Photo: ${photo.photographer ?: "hexdb.io"}", open).build()
     }
 
-    fun watching(): Notification = constant("Watching for aircraft", null, "Pause", WatchService.pause(context))
+    /** There's nothing to pause while the phone is [quiet]. */
+    fun watching(quiet: Boolean = false): Notification = if (quiet) {
+        Notification.Builder(context, WATCHING)
+            .setSmallIcon(R.drawable.ic_airliner)
+            .setContentTitle("Quiet for now")
+            .setContentText("Until Do Not Disturb or Bedtime ends")
+            .setContentIntent(openApp())
+            .setOngoing(true)
+            .build()
+    } else {
+        constant("Watching for aircraft", null, "Pause", WatchService.pause(context))
+    }
+
+    /** Changes the one that's already there. */
+    fun showWatching(quiet: Boolean) = manager.notify(WATCHING_ID, watching(quiet))
 
     fun paused(title: String = "Paused", text: String = "Not looking for aircraft"): Notification =
         constant(title, text, "Resume", WatchService.resume(context))

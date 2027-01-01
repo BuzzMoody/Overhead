@@ -140,7 +140,8 @@ class Spotter {
         return (gone + lost).also { gone.clear() }
     }
 
-    private fun remember(planes: List<Plane>, now: Instant) {
+    /** Only where the planes are, for the app's map. [pick] does this too. */
+    fun remember(planes: List<Plane>, now: Instant) {
         // After a gap, the line between the two points could be nothing like where it went.
         trails.values.removeIf { it.last().at < now - LONGEST_GAP }
         // By time, as checks are closer together while the app is open.

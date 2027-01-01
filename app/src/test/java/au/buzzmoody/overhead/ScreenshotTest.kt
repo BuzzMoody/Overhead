@@ -79,6 +79,15 @@ class ScreenshotTest {
     fun `phone in dark mode`() = compare("phone-dark", screen())
 
     @Test
+    @Config(qualifiers = "w412dp-h915dp-notnight-320dpi")
+    fun `phone in Do Not Disturb`() {
+        val manager = app.getSystemService(NotificationManager::class.java)
+        shadowOf(manager).setNotificationPolicyAccessGranted(true)
+        manager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+        compare("phone-quiet", screen())
+    }
+
+    @Test
     @Config(qualifiers = "w852dp-h883dp-notnight-320dpi")
     fun `open fold`() = compare("open-fold", screen())
 
