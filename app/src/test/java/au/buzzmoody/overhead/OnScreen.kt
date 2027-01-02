@@ -1,5 +1,13 @@
 package au.buzzmoody.overhead
 
+import android.app.Activity
+import android.view.View
+import android.view.ViewGroup
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import java.util.concurrent.TimeUnit
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.shadows.ShadowLooper
@@ -16,3 +24,22 @@ fun ActivityController<*>.finish() {
     }
     ShadowLooper.idleMainLooper()
 }
+
+/** Everything on the screen, the way a screen reader gets it. */
+fun Activity.everything(): List<SemanticsNode> =
+    roots(window.decorView).flatMap { all(it.semanticsOwner.unmergedRootSemanticsNode) }
+
+/** The button or picture with this description, if it's there. */
+fun Activity.described(words: String): SemanticsNode? =
+    everything().find { words in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+
+/** Taps it, or whatever it's in. */
+fun SemanticsNode.tap() {
+    val handled = generateSequence(this) { it.parent }.firstNotNullOf { it.config.getOrNull(SemanticsActions.OnClick)?.action }()
+    check(handled)
+}
+
+private fun roots(view: View): List<RootForTest> = listOfNotNull(view as? RootForTest) +
+    if (view is ViewGroup) (0 until view.childCount).flatMap { roots(view.getChildAt(it)) } else emptyList()
+
+private fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)

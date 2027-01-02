@@ -4,23 +4,34 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.core.graphics.scale
 import java.io.IOException
+import java.net.URI
 import java.util.Collections
 import org.json.JSONException
 import org.json.JSONObject
 
-/** Where a plane's photo is, and who to credit. hexdb.io's own photos don't say who took them. */
-data class Photo(val address: String, val photographer: String?, val link: String?)
+/** Where a plane's photo is, in two sizes, and who to credit. hexdb.io's own photos don't say who took them. */
+data class Photo(val small: String, val large: String, val photographer: String?, val link: String?) {
+    /** Such as "Photo: A Person", or where it's from if it isn't known who took it. */
+    fun credit(label: String): String =
+        if (photographer != null) "$label: $photographer" else "$label from ${link?.let { URI(it).host } ?: "hexdb.io"}"
+}
+
+/** A photo for the card over the map. */
+class LargePhoto(val picture: Bitmap, val photo: Photo)
 
 /**
  * Finds photos with hexdb.io, which is free for a project only you use. Photos belong to their photographers: show them
- * as they are, with credit and a link, and never save them. The credit is in the app, once the alert is tapped.
+ * as they are, with credit and a link, and never save them. The credit for an alert's is in the app, once it's tapped.
  */
 object Photos {
     private const val MOST_REMEMBERED = 500
     private const val LARGEST = 5_000_000
 
     /** Android has room for a wide photo in the corner of an alert, but not for a bigger one. */
-    private const val WIDTH = 340
+    private const val SMALL = 340
+
+    /** Sharp on the card on most screens, without taking up much memory. */
+    private const val LARGE = 1280
 
     private val found = Collections.synchronizedMap(
         object : LinkedHashMap<String, Photo?>() {
@@ -30,29 +41,40 @@ object Photos {
 
     /** Blocks, so call it off the main thread. */
     @Throws(IOException::class)
-    fun of(plane: Plane): Photo? {
+    fun of(hex: String): Photo? {
         // Addresses that start with ~ are made up by a receiver, so nothing is known about them.
-        if (!plane.hex.matches(Regex("[0-9a-f]{6}"))) return null
-        if (plane.hex !in found) {
-            found[plane.hex] = fetch("https://hexdb.io/api/v2/aircraft/${plane.hex}")?.let { parse(it.decodeToString()) }
-        }
-        return found[plane.hex]
+        if (!hex.matches(Regex("[0-9a-f]{6}"))) return null
+        if (hex !in found) found[hex] = fetch("https://hexdb.io/api/v2/aircraft/$hex")?.let { parse(it.decodeToString()) }
+        return found[hex]
     }
-
-    /** The photo that was found for a plane's alert, if there was one. */
-    fun found(hex: String): Photo? = found[hex]
 
     /** A plane's photo, small enough for the corner of an alert. Blocks, so call it off the main thread. */
     @Throws(IOException::class)
-    fun pictureOf(plane: Plane): Bitmap? {
-        val bytes = fetch((of(plane) ?: return null).address, LARGEST) ?: return null
+    fun pictureOf(plane: Plane): Bitmap? = of(plane.hex)?.let { picture(it.small, SMALL) }
+
+    /** A plane's photo, for the card over the map. Blocks, so call it off the main thread. */
+    @Throws(IOException::class)
+    fun largeOf(hex: String): LargePhoto? {
+        latest(hex)?.let { return it }
+        val photo = of(hex) ?: return null
+        return LargePhoto(picture(photo.large, LARGE) ?: return null, photo).also { latest = hex to it }
+    }
+
+    /** In memory only, so that unfolding the phone doesn't fetch the same one again. */
+    @Volatile private var latest: Pair<String, LargePhoto>? = null
+
+    /** The plane's large photo, if it was the last one that was shown. */
+    fun latest(hex: String): LargePhoto? = latest?.takeIf { it.first == hex }?.second
+
+    private fun picture(address: String, widest: Int): Bitmap? {
+        val bytes = fetch(address, LARGEST) ?: return null
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
         var shrink = 1
-        while (size.outWidth / (shrink * 2) >= WIDTH) shrink *= 2
+        while (size.outWidth / (shrink * 2) >= widest) shrink *= 2
         val picture = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = shrink })
             ?: return null
-        return if (picture.width > WIDTH) picture.scale(WIDTH, picture.height * WIDTH / picture.width) else picture
+        return if (picture.width > widest) picture.scale(widest, picture.height * widest / picture.width) else picture
     }
 
     internal fun parse(json: String): Photo? {
@@ -63,8 +85,11 @@ object Photos {
         } ?: return null
         fun text(key: String) = if (images.isNull(key)) null else images.optString(key).ifBlank { null }
         fun address(key: String) = text(key)?.takeIf { it.startsWith("https://") }
+        val small = address("thumbnail")
+        val large = address("full")
         return Photo(
-            address = address("thumbnail") ?: address("full") ?: return null,
+            small = small ?: large ?: return null,
+            large = large ?: small ?: return null,
             photographer = text("photographer"),
             link = address("link"),
         )

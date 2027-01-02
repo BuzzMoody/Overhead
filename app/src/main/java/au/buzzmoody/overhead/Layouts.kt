@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -151,7 +150,7 @@ private fun Phone(screen: Screen, bottom: Dp, showNearby: () -> Unit, showEarlie
         ) {
             screen.notices()
             Hero(screen) {
-                Radar(screen, Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp).fillMaxWidth().aspectRatio(4 / 3f), 22.dp)
+                Radar(screen, Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp).fillMaxWidth(), 22.dp, aspect = 4 / 3f)
                 Summary(screen, showNearby)
             }
             Earlier(screen, most = 3, showEarlier)

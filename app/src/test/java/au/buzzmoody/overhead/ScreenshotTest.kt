@@ -9,9 +9,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.graphics.Shader
 import android.view.View
 import android.view.View.MeasureSpec
 import android.widget.FrameLayout
@@ -54,7 +56,7 @@ import org.robolectric.shadows.ShadowLooper
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], shadows = [SavedMaps::class, Folds::class, StoppedClock::class])
+@Config(sdk = [36], shadows = [SavedMaps::class, DrawnPhotos::class, Folds::class, StoppedClock::class])
 class ScreenshotTest {
     private val app: Application = RuntimeEnvironment.getApplication()
 
@@ -99,6 +101,10 @@ class ScreenshotTest {
     }
 
     @Test
+    @Config(qualifiers = "w412dp-h915dp-notnight-320dpi")
+    fun `phone with a photo`() = compare("phone-photo", screen(photoOf = "000001"))
+
+    @Test
     @Config(qualifiers = "w852dp-h883dp-notnight-320dpi")
     fun `open fold`() = compare("open-fold", screen())
 
@@ -114,9 +120,11 @@ class ScreenshotTest {
     @Config(qualifiers = "w412dp-h915dp-notnight-320dpi")
     fun alert() = compare("alert", drawAlert())
 
-    private fun screen(fold: FoldingFeature.State? = null): Bitmap {
+    /** As it is after tapping an alert for an aircraft, if [photoOf] says which. */
+    private fun screen(fold: FoldingFeature.State? = null, photoOf: String? = null): Bitmap {
         Folds.state = fold
-        val opened = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val intent = photoOf?.let { TappedAlert.intent(app, it) }
+        val opened = Robolectric.buildActivity(MainActivity::class.java, intent).setup()
         val activity = opened.get()
         settle()
         // Lays it out again, which doesn't happen by itself here after it has changed for a fold.
@@ -196,7 +204,7 @@ class ScreenshotTest {
     companion object {
         private const val MOST_CHANGED = 20
         val MORNING: Instant = Instant.parse("2026-12-29T23:42:00Z")
-        private val MELBOURNE = Position(-37.81, 144.96)
+        val MELBOURNE = Position(-37.81, 144.96)
 
         /** Not real flights. */
         private val SKY = listOf(
@@ -250,14 +258,39 @@ class ScreenshotTest {
 class SavedMaps {
     @Implementation
     fun around(at: Position, width: Int, height: Int, pixelsPerKm: Double, kind: MapKind): Background {
-        val name = "/maps/melbourne-${width}x$height.png"
+        val where = if (at == ScreenshotTest.MELBOURNE) "melbourne" else "melbourne-beside"
+        val name = "/maps/$where-${width}x$height.png"
         val picture = javaClass.getResourceAsStream(name)?.let(BitmapFactory::decodeStream)
-        if (picture == null) missing = "$name, with $pixelsPerKm pixels per km"
+        if (picture == null) missing = "$name, with $pixelsPerKm pixels per km and $at in the middle"
         return Background(picture ?: createBitmap(width, height), kind)
     }
 
     companion object {
         @Volatile var missing: String? = null
+    }
+}
+
+/** Stands in for the aircraft photos, which belong to their photographers, with a drawing. */
+@Implements(Photos::class)
+class DrawnPhotos {
+    @Implementation
+    fun largeOf(hex: String): LargePhoto? {
+        if (hex == WITHOUT) return null
+        val picture = createBitmap(1200, 800)
+        val canvas = Canvas(picture)
+        val sky = LinearGradient(0f, 0f, 0f, 800f, 0xFF3D7EBB.toInt(), 0xFFCFE4F2.toInt(), Shader.TileMode.CLAMP)
+        canvas.drawPaint(Paint().apply { shader = sky })
+        canvas.rotate(62f, 600f, 400f)
+        val plane = RuntimeEnvironment.getApplication().getDrawable(R.drawable.ic_airliner)!!.mutate()
+        plane.setBounds(290, 90, 910, 710)
+        plane.setTint(Color.WHITE)
+        plane.draw(canvas)
+        return LargePhoto(picture, Photo("small", "large", "A Photographer", "https://example.com/photo"))
+    }
+
+    companion object {
+        /** An aircraft that has no photo. */
+        const val WITHOUT = "00000f"
     }
 }
 

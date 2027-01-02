@@ -3,10 +3,6 @@ package au.buzzmoody.overhead
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Intent
-import android.view.View
-import android.view.ViewGroup
-import androidx.compose.ui.node.RootForTest
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import java.time.Instant
@@ -31,7 +27,7 @@ import org.robolectric.shadows.ShadowLooper
 /** What the app shows after an alert is tapped. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "w412dp-h915dp", shadows = [SavedMaps::class])
+@Config(sdk = [36], qualifiers = "w412dp-h915dp", shadows = [SavedMaps::class, DrawnPhotos::class])
 class TappedAlertTest {
     private val app: Application = RuntimeEnvironment.getApplication()
     private val here = Position(-37.81, 144.96)
@@ -67,14 +63,9 @@ class TappedAlertTest {
             ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
             Thread.sleep(10)
         }
-        return roots(screen!!.get().window.decorView).flatMap { all(it.semanticsOwner.unmergedRootSemanticsNode) }
+        return screen!!.get().everything()
             .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text }
     }
-
-    private fun roots(view: View): List<RootForTest> = listOfNotNull(view as? RootForTest) +
-        if (view is ViewGroup) (0 until view.childCount).flatMap { roots(view.getChildAt(it)) } else emptyList()
-
-    private fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
 
     /** Only the card over the map starts with the callsign. */
     private fun picked() = words().mapNotNull { Regex("AAA\\d+(?= · )").find(it)?.value }
