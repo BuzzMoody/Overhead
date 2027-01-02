@@ -15,8 +15,7 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 | `Photos.kt` | Finds an aircraft's photo |
 | `CourseMap.kt` | Draws where aircraft are, where one has been and where it's heading |
 | `Maps.kt` | Draws the map that goes behind them: streets or satellite |
-| `Logos.kt` | Gets an airline's logo |
-| `SavedFiles.kt` | Keeps logos and routes on the phone for a while |
+| `SavedFiles.kt` | Keeps routes on the phone for a while |
 | `Http.kt` | Fetches things from the internet |
 | `Plane.kt` | Reads the replies, and tells military, police and commercial aircraft apart |
 | `Rules.kt` | The settings, and which aircraft to alert for |
@@ -71,6 +70,17 @@ Turning off **Watch for aircraft** clears them all.
 
 Android clears any alert after 30 minutes, in case the app is stopped and can't. That includes an aircraft that is still
 circling, which won't alert again until it has been away for half an hour.
+
+## When an alert is tapped
+
+The app opens with that aircraft picked, the same as if you'd tapped it on the map. **View** does the same. If the app is
+already open, whatever was covering the map closes. An aircraft that's beyond the edge of the map still gets its card and
+its course.
+
+The alert can be a minute old, or the aircraft may not have sent its position for a while, so it isn't always there. Then
+the card says that it's no longer on the map, and links to where it was on ADS-B Exchange. It changes back by itself if the
+aircraft is seen again. While the app is still getting the first positions, it waits. An example alert isn't a real aircraft
+near you, so its card says that.
 
 ## Past alerts
 
@@ -156,7 +166,8 @@ way there. Small aircraft aren't listed.
 
 **Photos** are found with [hexdb.io](https://hexdb.io), which is free without a key for a project only you use. An app that
 other people can use needs a paid plan. Some photos are from Planespotters.net. Show them as they are, credit the
-photographer, link to the photo's page and never save them.
+photographer, link to the photo's page and never save them. The credit isn't on the alert, but on the card over the
+app's map once the alert is tapped. Photos that hexdb.io has itself don't come with a name.
 
 **Maps** are drawn on the phone by [MapLibre](https://maplibre.org), so streets and names are as sharp as the screen. It
 only fetches what's in the picture, and keeps it for as long as the source says. Neither source needs a key:
@@ -172,11 +183,7 @@ The credits have to stay on each map. Without a connection, the course is drawn 
 MapLibre is most of the app's size. To keep that down, it's only included for 64-bit ARM phones, so maps don't work on
 an emulator without adding `x86_64` to `abiFilters`.
 
-**Logos** come from a [public collection](https://github.com/Jxck-S/airline-logos), by the first three letters of the
-callsign. They belong to the airlines, so don't add them to this repository.
-
-An alert waits up to 6 seconds for the destination, map and logo, and up to 6 more if it needs a photo, then goes without
-whatever is missing.
+An alert waits up to 6 seconds for the destination, map and photo, then goes without whatever is missing.
 
 **The course** is drawn from the positions seen in the last 15 minutes. The app looks 30 km further than it alerts, so that
 there's usually some to show.
@@ -198,10 +205,9 @@ Yellow and ink, like the signs at an airport, with aircraft as the shapes you'd 
 - **Shapes:** airliner, light plane, helicopter and military. They point north, and turn to face the way they're flying.
 - **Maps** have you in the middle and north at the top. A solid line is where an aircraft has been and dots are where it's
   heading. In the app, tap an aircraft to see its course. The faint ones are too far away to alert for.
-- **Alerts:** if there's a destination, the map is the big picture and the airline's logo is in the corner, or the photo if
-  there's no logo. If there isn't, the photo is the big picture and the map is in the corner. Android only shows the first
-  two lines of the words, so where to look comes first, then height and speed. Before it's opened out there's only room
-  for one short line, such as "SW, 20° up, 12 km. 14,325 ft".
+- **Alerts:** the map is always the big picture. The aircraft's photo is in the corner, or nothing if there isn't one.
+  Android only shows the first two lines of the words, so where to look comes first, then height and speed. Before it's
+  opened out there's only room for one short line, such as "SW, 20° up, 12 km. 14,325 ft".
 - **Screens** use Material 3 components, and `arranged` in `Layouts.kt` picks how they're laid out. A phone has one column.
   An open Fold has the map and the closest aircraft on the left and the settings on the right, with the gap on the crease.
   Half open on a table, it has the map above the crease and the settings below. Tablets get the lists, map and settings

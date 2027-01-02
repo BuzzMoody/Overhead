@@ -3,6 +3,7 @@ package au.buzzmoody.overhead
 import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -46,10 +47,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import java.io.IOException
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -133,7 +136,13 @@ fun Radar(screen: Screen, modifier: Modifier, corners: Dp) {
             }
             credited = map?.background?.kind
         }
-        screen.chosen?.let { Chosen(it, onClose = { screen.choose(null) }) }
+        screen.chosen?.let {
+            val details = listOfNotNull(it.plane.callsign, it.whereToLook).joinToString(" · ")
+            Chosen(it.plane.hex, it.plane.shape, it.plane.name, it.away, details, it.plane.link, onClose = { screen.choose(null) })
+        }
+        screen.gone?.let {
+            Chosen(it.hex, it.shape, it.name, away = null, it.why, it.link, onClose = { screen.choose(null) })
+        }
         Row(Modifier.align(Alignment.BottomStart).padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
             SmallOneOf(MAPS, settings.map, floating(), shadow = 3.dp) { kind -> screen.update { it.copy(map = kind) } }
             Box(Modifier.weight(1f).padding(bottom = 8.dp), Alignment.BottomEnd) { credited?.let { Credit(it) } }
@@ -183,7 +192,7 @@ private fun Credit(kind: MapKind) = Text(
 
 /** The plane that was picked, over the top of the map. */
 @Composable
-private fun Chosen(sighting: Sighting, onClose: () -> Unit) {
+private fun Chosen(hex: String, shape: Shape, name: String, away: String?, details: String, link: String, onClose: () -> Unit) {
     val links = LocalUriHandler.current
     val colours = MaterialTheme.colorScheme
     Row(
@@ -197,28 +206,29 @@ private fun Chosen(sighting: Sighting, onClose: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(32.dp).background(Yellow, RoundedCornerShape(10.dp)), Alignment.Center) {
-            Icon(painterResource(sighting.plane.shape.icon), contentDescription = null, Modifier.size(18.dp), tint = Ink)
+            Icon(painterResource(shape.icon), contentDescription = null, Modifier.size(18.dp), tint = Ink)
         }
-        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+        Column(Modifier.weight(1f).padding(start = 10.dp, top = 6.dp, bottom = 6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    sighting.plane.name,
+                    name,
                     Modifier.weight(1f).alignByBaseline(),
                     style = text(12.5, FontWeight.SemiBold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(sighting.away, Modifier.alignByBaseline(), style = title(12))
+                if (away != null) Text(away, Modifier.alignByBaseline(), style = title(12))
             }
             Text(
-                listOfNotNull(sighting.plane.callsign, sighting.whereToLook).joinToString(" · "),
+                details,
                 color = colours.onSurfaceVariant,
                 style = text(11),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            PhotoCredit(hex)
         }
-        IconButton({ links.openUri(sighting.plane.link) }, Modifier.size(44.dp)) {
+        IconButton({ links.openUri(link) }, Modifier.size(44.dp)) {
             Box(Modifier.size(28.dp).background(colours.surfaceContainerHigh, CircleShape), Alignment.Center) {
                 Icon(painterResource(R.drawable.ic_open), "Open on ADS-B Exchange", Modifier.size(15.dp), tint = colours.onSurface)
             }
@@ -227,6 +237,23 @@ private fun Chosen(sighting: Sighting, onClose: () -> Unit) {
             Icon(painterResource(R.drawable.ic_close), "Close", Modifier.size(16.dp), tint = colours.onSurfaceVariant)
         }
     }
+}
+
+/** Who took the photo in the plane's alert, if it had one from someone who has to be credited. */
+@Composable
+private fun PhotoCredit(hex: String) {
+    val links = LocalUriHandler.current
+    val photo = Photos.found(hex) ?: return
+    val who = photo.photographer ?: photo.link?.let { it.toUri().host } ?: return
+    Text(
+        "Alert photo: $who",
+        Modifier.clickable(enabled = photo.link != null) { photo.link?.let(links::openUri) }.padding(vertical = 4.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = text(11),
+        maxLines = 1,
+        textDecoration = TextDecoration.Underline.takeIf { photo.link != null },
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /** For things on top of the map. */

@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -86,6 +87,8 @@ fun Layouts(screen: Screen, fold: FoldingFeature?) {
     val showSources = { opened = Opened.SOURCES }
     val showNearby = { opened = Opened.NEARBY }
     val showEarlier = { opened = Opened.EARLIER }
+    // So that it doesn't cover the map.
+    LaunchedEffect(screen.tapped) { if (screen.tapped != null) opened = null }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         BoxWithConstraints {
@@ -127,6 +130,9 @@ fun Layouts(screen: Screen, fold: FoldingFeature?) {
 
 @Composable
 private fun Phone(screen: Screen, bottom: Dp, showNearby: () -> Unit, showEarlier: () -> Unit, showSources: () -> Unit) {
+    val scroll = rememberScrollState()
+    // Up to the map.
+    LaunchedEffect(screen.tapped) { if (screen.tapped != null) scroll.animateScrollTo(0) }
     Column {
         Row(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp),
@@ -139,7 +145,7 @@ private fun Phone(screen: Screen, bottom: Dp, showNearby: () -> Unit, showEarlie
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(start = 14.dp, end = 14.dp, bottom = bottom + 12.dp),
             Arrangement.spacedBy(16.dp),
         ) {

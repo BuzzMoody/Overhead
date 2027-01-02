@@ -124,8 +124,7 @@ class ScreenshotTest {
         settle()
         val picture = activity.window.decorView.picture()
         // Otherwise it's still there for the next test, which then can't finish drawing.
-        opened.close()
-        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+        opened.finish()
         SavedMaps.missing?.let { fail("There's no $it") }
         return picture
     }

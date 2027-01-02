@@ -537,7 +537,6 @@ private val SOURCES = listOf(
     Triple("Satellite", "EOxCloudless by EOX", "https://cloudless.eox.at"),
     Triple("Photos", "hexdb.io", "https://hexdb.io"),
     Triple("Routes", "Virtual Radar Server", "https://github.com/vradarserver/standing-data"),
-    Triple("Airline logos", "Jxck-S on GitHub", "https://github.com/Jxck-S/airline-logos"),
 )
 
 /** The credits for everything the app uses. */

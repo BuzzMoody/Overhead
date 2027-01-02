@@ -9,8 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.location.Location
 import android.location.LocationManager
 import android.location.LocationRequest
@@ -57,7 +55,6 @@ class WatchService : LifecycleService() {
     private val source: PlaneSource = AdsbFi
     private val routes by lazy { RouteBook(File(cacheDir, "routes")) }
     private val maps by lazy { Maps(this) }
-    private val logos by lazy { Logos(this) }
     private val past by lazy { PastAlerts.of(this) }
     private var watching: Job? = null
 
@@ -231,19 +228,10 @@ class WatchService : LifecycleService() {
     /** Finds out more about a plane, but not for so long that it has gone by the time you look up. */
     private suspend fun alert(sighting: Sighting) = coroutineScope {
         val map = async { quickly { maps.behind(sighting, store.settings.value.map) } }
-        val logo = async { quickly { logos.of(sighting.plane) } }
-        val leg = quickly { routes.legFor(sighting.plane) }
-        // Photos are big, so only get one that will be shown.
-        val photo = if (leg == null || logo.await() == null) quickly { photoOf(sighting.plane) } else null
-        val complete = sighting.copy(leg = leg)
-        alerts.show(complete, Extras(photo, map.await(), logo.await()))
+        val photo = async { quickly { Photos.pictureOf(sighting.plane) } }
+        val complete = sighting.copy(leg = quickly { routes.legFor(sighting.plane) })
+        alerts.show(complete, Extras(photo.await(), map.await()))
         past.add(PastAlert.of(complete, Instant.now()))
-    }
-
-    private fun photoOf(plane: Plane): LoadedPhoto? {
-        val photo = Photos.of(plane) ?: return null
-        val picture = fetch(photo.address, LARGEST_PHOTO)?.let(::decodePhoto) ?: return null
-        return LoadedPhoto(photo, picture)
     }
 
     /** Runs something that blocks, and goes on without it if it fails or takes too long. */
@@ -301,7 +289,6 @@ class WatchService : LifecycleService() {
         private val USABLE_FOR = 30.minutes
         private val AWAKE = 9..19
         private const val LOOK_FURTHER_KM = 30
-        private const val LARGEST_PHOTO = 5_000_000
         private val FIND_TIMEOUT = 6.seconds
         private val LOCATE_TIMEOUT = 20.seconds
 
@@ -339,17 +326,6 @@ class WatchService : LifecycleService() {
 
 /** Such as 10:42 am. */
 fun clock(time: LocalTime): String = time.format(DateTimeFormatter.ofPattern("h:mm a")).lowercase()
-
-/** Reads a photo at about the size a notification shows it, whatever size it is. */
-private fun decodePhoto(bytes: ByteArray): Bitmap? {
-    val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
-    var shrink = 1
-    while (size.outWidth / (shrink * 2) >= PHOTO_WIDTH) shrink *= 2
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = shrink })
-}
-
-private const val PHOTO_WIDTH = 800
 
 class RestartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

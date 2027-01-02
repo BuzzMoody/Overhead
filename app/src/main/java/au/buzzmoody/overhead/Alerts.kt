@@ -15,16 +15,13 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.VibratorManager
 import android.widget.RemoteViews
-import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
-/** What an alert can go without: a photo, the map behind the course and the airline's logo. */
-class Extras(val photo: LoadedPhoto? = null, val map: Background? = null, val logo: Bitmap? = null)
-
-class LoadedPhoto(val photo: Photo, val picture: Bitmap)
+/** What an alert can go without: a photo, and the map behind the course. */
+class Extras(val photo: Bitmap? = null, val map: Background? = null)
 
 /** Posts notifications: one for each plane, and the quiet one that shows while the app is watching or paused. */
 class Alerts(private val context: Context) {
@@ -107,63 +104,43 @@ class Alerts(private val context: Context) {
         return "android.resource://${context.packageName}/$name".toUri()
     }
 
-    /**
-     * If it's known where the plane is going, the map gets the big space and the airline's logo the corner, or the photo if
-     * there's no logo. Otherwise, the photo gets the big space and the map the corner.
-     */
+    /** The map gets the big space, and the photo the corner. Without a photo, the corner stays empty. */
     fun show(sighting: Sighting, extras: Extras = Extras(), now: Instant = Instant.now()) {
         val channel = aircraftChannel() ?: return
+        val plane = sighting.plane
         val text = sighting.toText()
         val night = !isDaytime(now, sighting.from)
-        val open = PendingIntent.getActivity(
+        val website = PendingIntent.getActivity(
             context,
-            sighting.plane.hex.hashCode(),
-            Intent(Intent.ACTION_VIEW, sighting.plane.link.toUri()),
+            plane.hex.hashCode(),
+            Intent(Intent.ACTION_VIEW, plane.link.toUri()),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val photo = extras.photo.takeIf { sighting.leg == null || extras.logo == null }
-        val bigPhoto = photo.takeIf { sighting.leg == null }
-        val corner = if (sighting.leg == null) null else extras.logo ?: photo?.picture?.let(::thumbnail)
-        val style = Notification.BigPictureStyle()
-            .bigPicture(bigPhoto?.picture ?: map.picture(sighting, extras.map, night))
-            .setSummaryText(text.full)
-        // The big map would only be repeated in the corner.
-        if (bigPhoto == null && corner == null) style.bigLargeIcon(null as Icon?)
+        val app = PendingIntent.getActivity(context, 0, TappedAlert.intent(context, plane.hex), PendingIntent.FLAG_IMMUTABLE)
         val notification = Notification.Builder(context, channel.id)
-            .setSmallIcon(sighting.plane.shape.icon)
+            .setSmallIcon(plane.shape.icon)
             .setColor(YELLOW)
             .setContentTitle(text.title)
             .setContentText(text.short)
-            .setLargeIcon(corner ?: map.icon(sighting, extras.map, night))
-            .setStyle(style)
-            .setContentIntent(open)
+            .setLargeIcon(extras.photo)
+            .setStyle(
+                Notification.BigPictureStyle()
+                    .bigPicture(map.picture(sighting, extras.map, night))
+                    .setSummaryText(text.full),
+            )
+            .setContentIntent(app)
+            .addAction(Notification.Action.Builder(null as Icon?, "View", app).build())
+            .addAction(Notification.Action.Builder(null as Icon?, ON_THE_WEBSITE, website).build())
             .setAutoCancel(true)
             // It's usually cleared long before this, once the aircraft has gone. This is in case the app can't.
             .setTimeoutAfter(LONGEST_SHOWN.toMillis())
-            .apply { if (photo != null) addAction(credit(photo.photo)) }
             .build()
-        manager.notify(sighting.plane.hex, PLANE_ID, notification)
+        manager.notify(plane.hex, PLANE_ID, notification)
     }
 
     fun clear(hex: String) = manager.cancel(hex, PLANE_ID)
 
     fun clearAll() = manager.activeNotifications.filter { it.id == PLANE_ID }.forEach { manager.cancel(it.tag, it.id) }
-
-    /** The whole photo, as Android has room for a wide one in the corner. */
-    private fun thumbnail(picture: Bitmap): Bitmap =
-        picture.scale(THUMBNAIL_WIDTH, picture.height * THUMBNAIL_WIDTH / picture.width)
-
-    private fun credit(photo: Photo): Notification.Action {
-        val open = photo.link?.let {
-            PendingIntent.getActivity(
-                context,
-                it.hashCode(),
-                Intent(Intent.ACTION_VIEW, it.toUri()),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
-        return Notification.Action.Builder(null as Icon?, "Photo: ${photo.photographer ?: "hexdb.io"}", open).build()
-    }
 
     /** There's nothing to pause while the phone is [quiet]. */
     fun watching(quiet: Boolean = false): Notification = if (quiet) {
@@ -231,6 +208,9 @@ class Alerts(private val context: Context) {
         const val WATCHING_ID = 1
         private const val PLANE_ID = 2
         private const val UPDATE_ID = 3
+
+        /** Android shows buttons as plain words side by side and ignores colours, so a wide space sets this one apart. */
+        private const val ON_THE_WEBSITE = "\u2003ADSB Exchange"
         private val LONGEST_SHOWN = Duration.ofMinutes(30)
         private const val AIRCRAFT = "aircraft-"
 
@@ -241,7 +221,6 @@ class Alerts(private val context: Context) {
         /** Milliseconds: no wait, then one short buzz. */
         private val QUICK = longArrayOf(0, 120)
         private const val YELLOW = 0xFFFFCC00.toInt()
-        private const val THUMBNAIL_WIDTH = 340
 
         /** For trying out how alerts look on the phone and watch. */
         val EXAMPLE = Sighting(

@@ -2,6 +2,7 @@ package au.buzzmoody.overhead
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.util.Log
@@ -20,6 +21,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,12 +43,29 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+    private var tapped by mutableStateOf<TappedAlert?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Android gives the same intent again after turning the phone, and when it's opened from the recent apps.
+        val again = savedInstanceState != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!again) show(intent)
         setContent {
-            OverheadTheme { MainScreen() }
+            OverheadTheme { MainScreen(tapped) }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        show(intent)
+    }
+
+    private fun show(intent: Intent) {
+        val alert = TappedAlert.from(intent) ?: return
+        tapped = alert
+        // Android only does this itself if the alert was tapped, and not its button.
+        Alerts(this).clear(alert.hex)
     }
 
     override fun onResume() {
@@ -54,6 +73,39 @@ class MainActivity : ComponentActivity() {
         // In case Android stopped it, such as after a permission was taken away and given back.
         val settings = SettingsStore.of(this).settings.value
         if (settings.paused || settings.on && Access.of(this).location) WatchService.start(this)
+    }
+}
+
+/** An alert that was tapped to open the app. Each tap is a new one, even if it's for the same plane. */
+class TappedAlert private constructor(val hex: String) {
+    companion object {
+        private const val ACTION = "au.buzzmoody.overhead.SHOW"
+
+        /** Goes to the screen that's already open, if there is one. */
+        fun intent(context: Context, hex: String): Intent = Intent(context, MainActivity::class.java)
+            .setAction(ACTION)
+            // Unlike an extra, it keeps the intents for different planes apart.
+            .setIdentifier(hex)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        fun from(intent: Intent): TappedAlert? =
+            if (intent.action == ACTION) intent.identifier?.let(::TappedAlert) else null
+    }
+}
+
+/** What to say about a plane whose alert was tapped, if it isn't on the map. */
+class Gone(val hex: String, val shape: Shape, val name: String, val why: String, val link: String) {
+    companion object {
+        fun of(hex: String, past: List<PastAlert>, now: Instant): Gone? {
+            val alert = past.find { it.hex == hex }
+            if (alert != null) {
+                val why = "No longer on the map · Alert ${ago(alert.at, now).lowercase()}"
+                return Gone(hex, alert.shape, alert.name, why, alert.link)
+            }
+            val example = Alerts.EXAMPLE.plane
+            if (hex != example.hex) return null
+            return Gone(hex, example.shape, "Example alert", "A real one shows its aircraft here", example.link)
+        }
     }
 }
 
@@ -82,6 +134,10 @@ class Screen(
     val now: Instant,
     /** The plane that was picked on the map or in the list. */
     val chosen: Sighting?,
+    /** Instead of [chosen], if an alert was tapped for a plane that isn't there. */
+    val gone: Gone?,
+    /** The last alert that was tapped since the screen was opened. */
+    val tapped: TappedAlert?,
     val canWatch: Boolean,
     val canAlert: Boolean,
     /** Do Not Disturb or a mode such as Bedtime is on, so there are no alerts. */
@@ -103,7 +159,7 @@ class Screen(
 }
 
 @Composable
-private fun MainScreen() {
+private fun MainScreen(tapped: TappedAlert?) {
     val context = LocalContext.current
     val store = remember { SettingsStore.of(context) }
     val settings by store.settings.collectAsStateWithLifecycle()
@@ -123,14 +179,25 @@ private fun MainScreen() {
     }
     val scope = rememberCoroutineScope()
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    var fromAlert by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(tapped) {
+        if (tapped == null) return@LaunchedEffect
+        chosen = tapped.hex
+        fromAlert = true
+    }
+    val sky = nearby.takeIf { settings.on }
+    val sighting = sky?.planes?.find { it.plane.hex == chosen }
 
     val screen = Screen(
         settings = settings,
-        nearby = nearby.takeIf { settings.on },
+        nearby = sky,
         problem = problem,
         past = past,
         now = now,
-        chosen = nearby.takeIf { settings.on }?.planes?.find { it.plane.hex == chosen },
+        chosen = sighting,
+        // Not until it has looked, as the plane may still be there.
+        gone = chosen?.takeIf { fromAlert && sky != null && sighting == null }?.let { Gone.of(it, past, now) },
+        tapped = tapped,
         canWatch = access.location,
         canAlert = access.notifications && !quiet,
         quiet = quiet,
@@ -140,7 +207,10 @@ private fun MainScreen() {
             if (!on) chosen = null
             if (on) WatchService.start(context) else WatchService.stop(context)
         },
-        choose = { chosen = it },
+        choose = {
+            chosen = it
+            fromAlert = false
+        },
         sendExample = { scope.launch { sendExample(context.applicationContext, settings.map) } },
         notices = {
             UpdateCard()
@@ -184,8 +254,8 @@ private suspend fun sendExample(context: Context, kind: MapKind) {
             null
         }
         Extras(
+            photo = ifOnline { Photos.pictureOf(Alerts.EXAMPLE.plane) },
             map = ifOnline { Maps(context).behind(Alerts.EXAMPLE, kind) },
-            logo = ifOnline { Logos(context).of(Alerts.EXAMPLE.plane) },
         )
     }
     Alerts(context).show(Alerts.EXAMPLE, extras)
