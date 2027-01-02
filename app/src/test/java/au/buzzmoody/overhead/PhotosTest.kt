@@ -13,7 +13,15 @@ class PhotosTest {
             """{"hex":"4010EE","images":{"full":"https://hexdb.io/a.jpg","thumbnail":"https://hexdb.io/b.jpg",
             "photographer":"A Person","link":"https://example.com/photo"}}""",
         )
-        assertEquals(Photo("https://hexdb.io/b.jpg", "A Person", "https://example.com/photo"), photo)
+        assertEquals(Photo("https://hexdb.io/b.jpg", "https://hexdb.io/a.jpg", "A Person", "https://example.com/photo"), photo)
+    }
+
+    @Test
+    fun `credits whoever it can`() {
+        fun credit(photographer: String?, link: String?) = Photo("small", "large", photographer, link).credit("Photo")
+        assertEquals("Photo: A Person", credit("A Person", "https://www.planespotters.net/photo/1"))
+        assertEquals("Photo from www.planespotters.net", credit(null, "https://www.planespotters.net/photo/1"))
+        assertEquals("Photo from hexdb.io", credit(null, null))
     }
 
     @Test
@@ -21,11 +29,11 @@ class PhotosTest {
         assertNull(Photos.parse("""{"hex":"4010EE","images":null}"""))
         assertNull(Photos.parse("""{"hex":"4010EE","images":{"full":null,"thumbnail":"http://hexdb.io/b.jpg"}}"""))
         assertEquals(
-            Photo("https://hexdb.io/b.jpg", null, null),
+            Photo("https://hexdb.io/b.jpg", "https://hexdb.io/b.jpg", null, null),
             Photos.parse("""{"images":{"full":null,"thumbnail":"https://hexdb.io/b.jpg","photographer":null,"link":null}}"""),
         )
         assertEquals(
-            Photo("https://hexdb.io/a.jpg", null, null),
+            Photo("https://hexdb.io/a.jpg", "https://hexdb.io/a.jpg", null, null),
             Photos.parse("""{"images":{"full":"https://hexdb.io/a.jpg","thumbnail":null}}"""),
         )
         assertThrows(IOException::class.java) { Photos.parse("<html>") }

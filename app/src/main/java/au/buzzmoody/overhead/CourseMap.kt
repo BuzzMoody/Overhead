@@ -27,6 +27,14 @@ fun offset(from: Position, to: Position): Offset {
     return Offset(km * sin(angle), km * cos(angle))
 }
 
+/** The other way around. Good enough for the size of a map. */
+fun Position.plus(point: Offset) = Position(
+    lat + point.north / KM_PER_DEGREE,
+    lon + point.east / (KM_PER_DEGREE * cos(Math.toRadians(lat))),
+)
+
+private const val KM_PER_DEGREE = 111.195
+
 /** The distance for the map's outer ring, so that the plane fits inside it. */
 fun outerRingKm(distanceKm: Double): Int = RINGS_KM.firstOrNull { it >= distanceKm * 1.1 } ?: RINGS_KM.last()
 
@@ -43,14 +51,27 @@ val Shape.icon: Int
 /** A map for the app's screen, and what it was drawn for. */
 class RadarMap(val background: Background, val at: Position, val pixelsPerKm: Float)
 
-/** Where things go on the app's map, which can be any shape. [dp] is the pixels in one. */
-class RadarFrame(val width: Float, val height: Float, val dp: Float, outerKm: Int) {
-    val shortest = minOf(width, height)
+/**
+ * Where things go on the app's map, which can be any shape. [dp] is the pixels in one. You're in the middle, unless the map
+ * is making room for a photo. Then it's also the [shortest] side from before that which decides how big everything is.
+ */
+class RadarFrame(
+    val width: Float,
+    val height: Float,
+    val dp: Float,
+    outerKm: Int,
+    val shortest: Float = minOf(width, height),
+    val youX: Float = width / 2,
+    val youY: Float = height / 2,
+) {
     val pixelsPerKm = shortest * 0.435f / outerKm
     val planeSize = (shortest * 0.068f).coerceIn(18 * dp, 28 * dp)
 
     /** Whether the bottom of the outer ring is behind the buttons and credit along the bottom of the map. */
-    val isCrowded = width < 440 * dp && (height - shortest * 0.87f) / 2 < 56 * dp
+    val isCrowded = width < 440 * dp && height - youY - shortest * 0.435f < 56 * dp
+
+    /** What's in the middle of the picture, in kilometres from you. */
+    val middle = Offset(((width / 2 - youX) / pixelsPerKm).toDouble(), ((youY - height / 2) / pixelsPerKm).toDouble())
 
     fun shows(at: Offset): Boolean = x(at) in -planeSize..width + planeSize && y(at) in -planeSize..height + planeSize
 
@@ -61,8 +82,8 @@ class RadarFrame(val width: Float, val height: Float, val dp: Float, outerKm: In
         .minByOrNull { (_, away) -> away }
         ?.first
 
-    private fun x(point: Offset) = width / 2 + (point.east * pixelsPerKm).toFloat()
-    private fun y(point: Offset) = height / 2 - (point.north * pixelsPerKm).toFloat()
+    private fun x(point: Offset) = youX + (point.east * pixelsPerKm).toFloat()
+    private fun y(point: Offset) = youY - (point.north * pixelsPerKm).toFloat()
 }
 
 /**
@@ -91,12 +112,23 @@ class CourseMap(private val context: Context) {
         return bitmap
     }
 
-    /** Every plane near you, for the app's screen. Ones that are too far away to alert for are faint. */
-    fun radar(canvas: Canvas, radar: RadarFrame, nearby: Nearby, settings: Settings, chosen: Sighting?, map: RadarMap?, night: Boolean) {
+    /**
+     * Every plane near you, for the app's screen. Ones that are too far away to alert for are faint. The last of the [maps]
+     * goes on top.
+     */
+    fun radar(
+        canvas: Canvas,
+        radar: RadarFrame,
+        nearby: Nearby,
+        settings: Settings,
+        chosen: Sighting?,
+        maps: List<RadarMap>,
+        night: Boolean,
+    ) {
         val inner = minOf(settings.lowKm, settings.highKm)
         val outer = settings.furthestKm
         val dp = radar.dp
-        val dark = night || map?.background?.kind == MapKind.SATELLITE
+        val dark = night || maps.lastOrNull()?.background?.kind == MapKind.SATELLITE
         val sizes = Sizes(
             ring = 1.4f * dp,
             course = 2.6f * dp,
@@ -105,9 +137,10 @@ class CourseMap(private val context: Context) {
             you = 8.5f * dp,
             text = (radar.shortest * 0.036f).coerceIn(10.5f * dp, 13.5f * dp),
         )
-        Drawing(canvas, radar.width, radar.height, radar.pixelsPerKm, sizes, dark, paper = if (dark) INK else Color.WHITE).apply {
+        val paper = if (dark) INK else Color.WHITE
+        Drawing(canvas, radar.width, radar.height, radar.pixelsPerKm, sizes, dark, paper, youX = radar.youX, youY = radar.youY).apply {
             canvas.drawColor(if (night) NO_MAP_DARK else NO_MAP_LIGHT)
-            if (map != null) map(map, nearby.here, night)
+            for (map in maps) map(map, nearby.here, night)
             ring(inner.toDouble())
             ring(outer.toDouble())
             if (chosen != null) course(chosen)
@@ -176,6 +209,8 @@ class CourseMap(private val context: Context) {
         /** Around writing, which would be hard to read with yellow so close. */
         private val paper: Int,
         private val plain: Boolean = false,
+        private val youX: Float = width / 2,
+        private val youY: Float = height / 2,
     ) {
         private val front = if (dark) YELLOW else INK
         private val back = if (dark) INK else YELLOW
@@ -201,8 +236,8 @@ class CourseMap(private val context: Context) {
             if (kind == MapKind.STREETS) colorFilter = if (night) DARK else SOFT
         }
 
-        private fun x(point: Offset) = width / 2 + (point.east * scale).toFloat()
-        private fun y(point: Offset) = height / 2 - (point.north * scale).toFloat()
+        private fun x(point: Offset) = youX + (point.east * scale).toFloat()
+        private fun y(point: Offset) = youY - (point.north * scale).toFloat()
 
         private fun line(colour: Int, thickness: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -215,7 +250,7 @@ class CourseMap(private val context: Context) {
         private fun fill(colour: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colour }
 
         fun ring(km: Double) {
-            canvas.drawCircle(width / 2, height / 2, (km * scale).toFloat(), line(front, sizes.ring).apply { alpha = 130 })
+            canvas.drawCircle(youX, youY, (km * scale).toFloat(), line(front, sizes.ring).apply { alpha = 130 })
         }
 
         /** Points from you towards the plane. */
@@ -223,7 +258,7 @@ class CourseMap(private val context: Context) {
             val reach = height * 0.19f
             // Yellow wouldn't show on plain yellow.
             val beam = if (plain) fill(INK).apply { alpha = 60 } else fill(YELLOW).apply { alpha = 170 }
-            val box = RectF(width / 2 - reach, height / 2 - reach, width / 2 + reach, height / 2 + reach)
+            val box = RectF(youX - reach, youY - reach, youX + reach, youY + reach)
             canvas.drawArc(box, bearing.toFloat() - 90 - LOOK_WIDTH / 2, LOOK_WIDTH, true, beam)
         }
 
@@ -248,8 +283,8 @@ class CourseMap(private val context: Context) {
         }
 
         fun you() {
-            canvas.drawCircle(width / 2, height / 2, sizes.you, fill(back))
-            canvas.drawCircle(width / 2, height / 2, sizes.you * 0.63f, fill(front))
+            canvas.drawCircle(youX, youY, sizes.you, fill(back))
+            canvas.drawCircle(youX, youY, sizes.you * 0.63f, fill(front))
         }
 
         fun highlight(at: Offset, radius: Float, dp: Float) {
@@ -293,16 +328,16 @@ class CourseMap(private val context: Context) {
             drawing.draw(canvas)
         }
 
-        fun north(ringKm: Int) = write("N", width / 2, height / 2 - ringKm * scale + sizes.text * 1.35f)
+        fun north(ringKm: Int) = write("N", youX, youY - ringKm * scale + sizes.text * 1.35f)
 
         /** At the bottom of a ring, or on its top right [side]. */
         fun label(text: String, ringKm: Int, side: Boolean = false) {
             val reach = ringKm * scale
             if (side) {
                 val across = reach * cos(Math.toRadians(45.0)).toFloat()
-                write(text, width / 2 + across, height / 2 - across + sizes.text * 0.35f)
+                write(text, youX + across, youY - across + sizes.text * 0.35f)
             } else {
-                write(text, width / 2, height / 2 + reach - sizes.text * 0.5f)
+                write(text, youX, youY + reach - sizes.text * 0.5f)
             }
         }
 

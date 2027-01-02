@@ -136,6 +136,8 @@ class Screen(
     val chosen: Sighting?,
     /** Instead of [chosen], if an alert was tapped for a plane that isn't there. */
     val gone: Gone?,
+    /** Whether that plane's photo is open, if it has one. */
+    val photoOpen: Boolean,
     /** The last alert that was tapped since the screen was opened. */
     val tapped: TappedAlert?,
     val canWatch: Boolean,
@@ -145,6 +147,7 @@ class Screen(
     val update: ((Settings) -> Settings) -> Unit,
     val watch: (Boolean) -> Unit,
     val choose: (hex: String?) -> Unit,
+    val openPhoto: (Boolean) -> Unit,
     val sendExample: () -> Unit,
     /** An update, or asking for permission. Usually nothing. */
     val notices: @Composable () -> Unit,
@@ -180,10 +183,13 @@ private fun MainScreen(tapped: TappedAlert?) {
     val scope = rememberCoroutineScope()
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     var fromAlert by rememberSaveable { mutableStateOf(false) }
+    // Kept here so that it's still open after the phone unfolds.
+    var photoOf by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(tapped) {
         if (tapped == null) return@LaunchedEffect
         chosen = tapped.hex
         fromAlert = true
+        photoOf = tapped.hex
     }
     val sky = nearby.takeIf { settings.on }
     val sighting = sky?.planes?.find { it.plane.hex == chosen }
@@ -197,6 +203,7 @@ private fun MainScreen(tapped: TappedAlert?) {
         chosen = sighting,
         // Not until it has looked, as the plane may still be there.
         gone = chosen?.takeIf { fromAlert && sky != null && sighting == null }?.let { Gone.of(it, past, now) },
+        photoOpen = photoOf != null && photoOf == chosen,
         tapped = tapped,
         canWatch = access.location,
         canAlert = access.notifications && !quiet,
@@ -210,7 +217,9 @@ private fun MainScreen(tapped: TappedAlert?) {
         choose = {
             chosen = it
             fromAlert = false
+            photoOf = null
         },
+        openPhoto = { open -> photoOf = if (open) chosen else null },
         sendExample = { scope.launch { sendExample(context.applicationContext, settings.map) } },
         notices = {
             UpdateCard()

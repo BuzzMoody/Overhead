@@ -26,7 +26,8 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 | `SettingsStore.kt` | Saves the settings |
 | `MainActivity.kt` | Starts the screen, and asks for permissions |
 | `Layouts.kt` | Lays the screen out for phones, open and half-open Folds, and tablets |
-| `Radar.kt` | The map of the aircraft around you |
+| `Radar.kt` | The map of the aircraft around you, with a card for the one you pick |
+| `CardPhoto.kt` | The photo that drops down from that card, and where there's room for it |
 | `Controls.kt` | The rest of what's on the screen, such as switches, sliders and lists |
 | `Release.kt` | Reads the latest release from GitHub, and tells whether it's newer |
 | `Updater.kt`, `UpdateCard.kt` | Downloads and installs a new version, and offers it on the screen |
@@ -73,7 +74,7 @@ circling, which won't alert again until it has been away for half an hour.
 
 ## When an alert is tapped
 
-The app opens with that aircraft picked, the same as if you'd tapped it on the map. **View** does the same. If the app is
+The app opens with that aircraft picked and its photo open, if there is one. **View** does the same. If the app is
 already open, whatever was covering the map closes. An aircraft that's beyond the edge of the map still gets its card and
 its course.
 
@@ -167,7 +168,10 @@ way there. Small aircraft aren't listed.
 **Photos** are found with [hexdb.io](https://hexdb.io), which is free without a key for a project only you use. An app that
 other people can use needs a paid plan. Some photos are from Planespotters.net. Show them as they are, credit the
 photographer, link to the photo's page and never save them. The credit isn't on the alert, but on the card over the
-app's map once the alert is tapped. Photos that hexdb.io has itself don't come with a name.
+app's map once the alert is tapped. Photos that hexdb.io has itself don't come with a name, so they're credited to hexdb.io.
+
+The card looks for a photo each time you pick an aircraft, and has no arrow if there isn't one. It gets the large version,
+which is about 50 to 300 KB. Only the last one stays in memory, so that it's still there after the phone unfolds.
 
 **Maps** are drawn on the phone by [MapLibre](https://maplibre.org), so streets and names are as sharp as the screen. It
 only fetches what's in the picture, and keeps it for as long as the source says. Neither source needs a key:
@@ -205,6 +209,8 @@ Yellow and ink, like the signs at an airport, with aircraft as the shapes you'd 
 - **Shapes:** airliner, light plane, helicopter and military. They point north, and turn to face the way they're flying.
 - **Maps** have you in the middle and north at the top. A solid line is where an aircraft has been and dots are where it's
   heading. In the app, tap an aircraft to see its course. The faint ones are too far away to alert for.
+- **Photos in the app** open across the whole card, and you move to the middle of the map that's left. A phone's map gets
+  taller to make room. On a wide map, the photo is on the left instead. The distances on the map stay the same size.
 - **Alerts:** the map is always the big picture. The aircraft's photo is in the corner, or nothing if there isn't one.
   Android only shows the first two lines of the words, so where to look comes first, then height and speed. Before it's
   opened out there's only room for one short line, such as "SW, 20° up, 12 km. 14,325 ft".
@@ -237,7 +243,7 @@ of the usual checks, so an out-of-date one can't be merged unnoticed. Updating C
 If you add a screen or a kind of alert that people should know about, add a screenshot of it.
 
 The aircraft and alerts are made up, the place is the middle of Melbourne and the time is always the same. Don't use
-your own location, airlines' logos or aircraft photos. The maps can't be drawn there, so they're pictures in
+your own location, airlines' logos or aircraft photos: the one in the app's card is a drawing. The maps can't be drawn there, so they're pictures in
 `app/src/test/resources/maps`, in OpenFreeMap's style. Replace those if the app's map style changes. If the map changes
 size, the test says which picture it needs.
 
