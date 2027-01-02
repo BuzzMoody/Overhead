@@ -9,7 +9,6 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.core.graphics.createBitmap
@@ -88,19 +87,6 @@ class CourseMap(private val context: Context) {
             plane(sighting.plane, offset(sighting.from, sighting.plane.position), size = height / 5f)
             north(ringKm)
             label("$ringKm km", ringKm)
-        }
-        return bitmap
-    }
-
-    /** Small enough for the corner of an alert, so without any writing. */
-    fun icon(sighting: Sighting, map: Background?, night: Boolean): Bitmap {
-        val bitmap = createBitmap(ICON_SIZE, ICON_SIZE)
-        val ringKm = outerRingKm(sighting.distanceKm)
-        drawing(bitmap, ringKm, map, night).apply {
-            ring(ringKm.toDouble())
-            course(sighting)
-            you()
-            plane(sighting.plane, offset(sighting.from, sighting.plane.position), size = height / 2.4f)
         }
         return bitmap
     }
@@ -197,11 +183,7 @@ class CourseMap(private val context: Context) {
         fun fill(map: Background?, night: Boolean) {
             canvas.drawColor(if (night) INK else YELLOW)
             if (map == null) return
-            // The corner of an alert shows the middle of the same map.
-            val picture = map.picture
-            val side = (picture.height * width / height).toInt()
-            val from = Rect((picture.width - side) / 2, 0, (picture.width + side) / 2, picture.height)
-            canvas.drawBitmap(picture, from, RectF(0f, 0f, width, height), map.tone(night))
+            canvas.drawBitmap(map.picture, null, RectF(0f, 0f, width, height), map.tone(night))
         }
 
         /** The map may have been drawn for other distances or somewhere else, if there's a better one on its way. */
@@ -354,7 +336,6 @@ class CourseMap(private val context: Context) {
     companion object {
         const val PICTURE_WIDTH = 960
         const val PICTURE_HEIGHT = 540
-        private const val ICON_SIZE = 192
         private const val LOOK_WIDTH = 48f
 
         private val STREETS_CREDIT = listOf("OpenFreeMap © OpenMapTiles", "Data from OpenStreetMap")

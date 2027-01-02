@@ -13,7 +13,7 @@ class PhotosTest {
             """{"hex":"4010EE","images":{"full":"https://hexdb.io/a.jpg","thumbnail":"https://hexdb.io/b.jpg",
             "photographer":"A Person","link":"https://example.com/photo"}}""",
         )
-        assertEquals(Photo("https://hexdb.io/a.jpg", "A Person", "https://example.com/photo"), photo)
+        assertEquals(Photo("https://hexdb.io/b.jpg", "A Person", "https://example.com/photo"), photo)
     }
 
     @Test
@@ -23,6 +23,10 @@ class PhotosTest {
         assertEquals(
             Photo("https://hexdb.io/b.jpg", null, null),
             Photos.parse("""{"images":{"full":null,"thumbnail":"https://hexdb.io/b.jpg","photographer":null,"link":null}}"""),
+        )
+        assertEquals(
+            Photo("https://hexdb.io/a.jpg", null, null),
+            Photos.parse("""{"images":{"full":"https://hexdb.io/a.jpg","thumbnail":null}}"""),
         )
         assertThrows(IOException::class.java) { Photos.parse("<html>") }
     }

@@ -24,17 +24,17 @@ shows its notifications.
 - **Tells you where to look.** Each alert starts with the direction, how far up and how far away, then says what kind of
   aircraft it is, how high and how fast.
 - **Shows it on a map.** You're in the middle, with the aircraft, where it has been and where it's heading around you. The map
-  is dark after sunset.
+  is dark after sunset. If there's a photo of the aircraft, it's in the corner.
 - **Has streets or satellite pictures** behind the aircraft, whichever you choose.
-- **Says where it's going,** for most airline flights, with the airline's logo. Small aircraft don't have a published
-  destination, so their alerts have a photo instead, with the map in the corner.
+- **Says where it's going,** for most airline flights. Small aircraft don't have a published destination.
 - **Shows every aircraft near you** on a map in the app, with a list of the ones in range. Tap one to see its course, or to
   open it on ADS-B Exchange. The faint ones are too far away to alert for. It checks as soon as you open the app, then every
   20 seconds while it's open.
 - **Remembers what flew over.** Under **Earlier** are your alerts from the last 12 or 24 hours, whichever you choose: what each
   aircraft was, where it was going, how high it was and how long ago. Tap one to see it on ADS-B Exchange as it was then.
 - **Fits your screen,** whether that's a phone, a foldable that's open or standing half open on a table, or a tablet.
-- **Links to the flight.** Tap an alert to open that aircraft on [ADS-B Exchange](https://globe.adsbexchange.com/).
+- **Takes you to the aircraft.** Tap an alert, or **View** on it, to see that aircraft picked out on the app's map. Tap
+  **ADSB Exchange** to open it on [that website](https://globe.adsbexchange.com/) instead.
 - **Lets you choose how close.** Low aircraft, under 10,000 ft, count within 10 km, and higher ones within 20 km. You can
   bring both closer, or turn the higher ones off. Turn on **Extended range** to go as far as 20 km and 40 km.
 - **Waits until you can see it.** An aircraft less than 2° above the horizon is probably behind a house or a tree, so its
@@ -86,7 +86,7 @@ for Overhead, then go back. After that, it's one tap. The app closes when it's d
 
 Overhead sends your position, rounded to about 1 km, to [adsb.fi](https://adsb.fi), which supplies the aircraft. To
 find photos and destinations, it also asks [hexdb.io](https://hexdb.io) about each aircraft it alerts you to, and GitHub for
-that airline's routes and logo. It asks GitHub for new versions of the app as well. Some photos load from Planespotters.net.
+that airline's routes. It asks GitHub for new versions of the app as well. Some photos load from Planespotters.net.
 Maps come from [OpenFreeMap](https://openfreemap.org), and satellite pictures from [EOX](https://cloudless.eox.at).
 They can tell roughly which area you're in from the parts of the map that are fetched. Nothing else leaves your phone.
 
