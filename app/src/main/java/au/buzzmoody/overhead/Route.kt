@@ -2,10 +2,23 @@ package au.buzzmoody.overhead
 
 import kotlin.math.abs
 
-data class Airport(val code: String, val place: String, val position: Position)
+data class Airport(
+    val code: String,
+    val place: String,
+    val position: Position,
+    /** The code on tickets, such as MEL. */
+    val ticketCode: String? = null,
+)
 
 /** One flight, from one airport to the next. */
-data class Leg(val from: Airport, val to: Airport)
+data class Leg(val from: Airport, val to: Airport) {
+    fun flownKm(at: Position) = distanceKm(from.position, at)
+
+    fun leftKm(at: Position) = distanceKm(at, to.position)
+
+    /** From 0 to 1. */
+    fun progress(at: Position): Float = (flownKm(at) / (flownKm(at) + leftKm(at)).coerceAtLeast(1.0)).toFloat()
+}
 
 /** The airline and file names use this form of a callsign, without any zeros at the start of the number: QFA001 is QFA1. */
 fun flightNumber(callsign: String): String? {

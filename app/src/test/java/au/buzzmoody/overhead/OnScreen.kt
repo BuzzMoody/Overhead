@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import java.util.concurrent.TimeUnit
 import org.robolectric.android.controller.ActivityController
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
 
 /**
@@ -25,9 +26,12 @@ fun ActivityController<*>.finish() {
     ShadowLooper.idleMainLooper()
 }
 
-/** Everything on the screen, the way a screen reader gets it. */
+/** The pop-ups that are open over it, with the top one last. */
+fun openPopups(): List<View> = ShadowDialog.getShownDialogs().filter { it.isShowing }.map { it.window!!.decorView }
+
+/** Everything on the screen and in its pop-ups, the way a screen reader gets it. */
 fun Activity.everything(): List<SemanticsNode> =
-    roots(window.decorView).flatMap { all(it.semanticsOwner.unmergedRootSemanticsNode) }
+    (listOf(window.decorView) + openPopups()).flatMap(::roots).flatMap { all(it.semanticsOwner.unmergedRootSemanticsNode) }
 
 /** The button or picture with this description, if it's there. */
 fun Activity.described(words: String): SemanticsNode? =

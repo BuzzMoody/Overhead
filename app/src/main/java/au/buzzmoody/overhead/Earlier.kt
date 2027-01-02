@@ -42,7 +42,18 @@ data class PastAlert(
     val km: Int,
     /** Where the aircraft was, within about 10 km. Any closer, and it would give away where you were. */
     val around: Position,
+    // The rest is for its details. It isn't always known, and was never saved by older versions.
+    val callsign: String? = null,
+    val owner: String? = null,
+    val typeCode: String? = null,
+    val built: Int? = null,
+    val speedKnots: Double? = null,
+    val climbFtPerMin: Int? = null,
+    val track: Double? = null,
 ) {
+    /** Tells it apart from the aircraft's other alerts. */
+    val id: String get() = "$hex ${at.epochSecond}"
+
     /** Where it was at the time, on ADS-B Exchange, which goes by the date in UTC and doesn't find the place by itself. */
     val link: String
         get() = "https://globe.adsbexchange.com/?icao=$hex&lat=${around.lat}&lon=${around.lon}&zoom=10" +
@@ -81,6 +92,13 @@ data class PastAlert(
             direction = compassLetters(sighting.bearing),
             km = if (sighting.distanceKm < 1) 0 else sighting.distanceKm.roundToInt(),
             around = sighting.plane.position.let { Position(it.lat.toTenths(), it.lon.toTenths()) },
+            callsign = sighting.plane.callsign,
+            owner = sighting.plane.owner,
+            typeCode = sighting.plane.typeCode,
+            built = sighting.plane.built,
+            speedKnots = sighting.plane.speedKnots,
+            climbFtPerMin = sighting.plane.climbFtPerMin,
+            track = sighting.plane.track,
         )
 
         private fun Double.toTenths() = (this * 10).roundToInt() / 10.0
@@ -192,6 +210,13 @@ class PastAlerts(private val file: File, now: Instant = Instant.now()) {
         .put("km", alert.km)
         .put("lat", alert.around.lat)
         .put("lon", alert.around.lon)
+        .put("call", alert.callsign)
+        .put("owner", alert.owner)
+        .put("type", alert.typeCode)
+        .put("built", alert.built)
+        .put("knots", alert.speedKnots)
+        .put("climb", alert.climbFtPerMin)
+        .put("track", alert.track)
 
     private fun parse(json: String): List<PastAlert> {
         val list = JSONArray(json)
@@ -208,6 +233,13 @@ class PastAlerts(private val file: File, now: Instant = Instant.now()) {
                 direction = it.getString("look"),
                 km = it.getInt("km"),
                 around = Position(it.getDouble("lat"), it.getDouble("lon")),
+                callsign = if (it.has("call")) it.getString("call") else null,
+                owner = if (it.has("owner")) it.getString("owner") else null,
+                typeCode = if (it.has("type")) it.getString("type") else null,
+                built = if (it.has("built")) it.getInt("built") else null,
+                speedKnots = if (it.has("knots")) it.getDouble("knots") else null,
+                climbFtPerMin = if (it.has("climb")) it.getInt("climb") else null,
+                track = if (it.has("track")) it.getDouble("track") else null,
             )
         }
     }

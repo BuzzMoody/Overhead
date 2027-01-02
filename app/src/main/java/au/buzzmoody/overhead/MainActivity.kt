@@ -94,17 +94,25 @@ class TappedAlert private constructor(val hex: String) {
 }
 
 /** What to say about a plane whose alert was tapped, if it isn't on the map. */
-class Gone(val hex: String, val shape: Shape, val name: String, val why: String, val link: String) {
+class Gone(
+    val hex: String,
+    val shape: Shape,
+    val name: String,
+    val why: String,
+    val link: String,
+    /** Null for an example, as there's nothing more to say about it. */
+    val alert: PastAlert?,
+) {
     companion object {
         fun of(hex: String, past: List<PastAlert>, now: Instant): Gone? {
             val alert = past.find { it.hex == hex }
             if (alert != null) {
                 val why = "No longer on the map · Alert ${ago(alert.at, now).lowercase()}"
-                return Gone(hex, alert.shape, alert.name, why, alert.link)
+                return Gone(hex, alert.shape, alert.name, why, alert.link, alert)
             }
             val example = Alerts.EXAMPLE.plane
             if (hex != example.hex) return null
-            return Gone(hex, example.shape, "Example alert", "A real one shows its aircraft here", example.link)
+            return Gone(hex, example.shape, "Example alert", "A real one shows its aircraft here", example.link, alert = null)
         }
     }
 }
@@ -138,6 +146,8 @@ class Screen(
     val gone: Gone?,
     /** Whether that plane's photo is open, if it has one. */
     val photoOpen: Boolean,
+    /** What the details are open for, if they are. */
+    val details: Details?,
     /** The last alert that was tapped since the screen was opened. */
     val tapped: TappedAlert?,
     val canWatch: Boolean,
@@ -148,6 +158,8 @@ class Screen(
     val watch: (Boolean) -> Unit,
     val choose: (hex: String?) -> Unit,
     val openPhoto: (Boolean) -> Unit,
+    /** Takes a plane's hex or a [PastAlert.id], or null to close them. */
+    val showDetails: (of: String?) -> Unit,
     val sendExample: () -> Unit,
     /** An update, or asking for permission. Usually nothing. */
     val notices: @Composable () -> Unit,
@@ -185,14 +197,21 @@ private fun MainScreen(tapped: TappedAlert?) {
     var fromAlert by rememberSaveable { mutableStateOf(false) }
     // Kept here so that it's still open after the phone unfolds.
     var photoOf by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailsOf by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(tapped) {
         if (tapped == null) return@LaunchedEffect
+        detailsOf = null
         chosen = tapped.hex
         fromAlert = true
         photoOf = tapped.hex
     }
     val sky = nearby.takeIf { settings.on }
     val sighting = sky?.planes?.find { it.plane.hex == chosen }
+
+    val shown = detailsOf?.let { of -> sky?.planes?.find { it.plane.hex == of } }
+    // So that they stay open if it flies away meanwhile.
+    var lastShown by remember { mutableStateOf<Sighting?>(null) }
+    LaunchedEffect(shown) { if (shown != null) lastShown = shown }
 
     val screen = Screen(
         settings = settings,
@@ -204,6 +223,11 @@ private fun MainScreen(tapped: TappedAlert?) {
         // Not until it has looked, as the plane may still be there.
         gone = chosen?.takeIf { fromAlert && sky != null && sighting == null }?.let { Gone.of(it, past, now) },
         photoOpen = photoOf != null && photoOf == chosen,
+        details = detailsOf?.let { of ->
+            shown?.let { Details(it, current = true) }
+                ?: past.find { it.id == of }?.let { Details(it) }
+                ?: lastShown?.takeIf { it.plane.hex == of }?.let { Details(it, current = false) }
+        },
         tapped = tapped,
         canWatch = access.location,
         canAlert = access.notifications && !quiet,
@@ -220,6 +244,7 @@ private fun MainScreen(tapped: TappedAlert?) {
             photoOf = null
         },
         openPhoto = { open -> photoOf = if (open) chosen else null },
+        showDetails = { detailsOf = it },
         sendExample = { scope.launch { sendExample(context.applicationContext, settings.map) } },
         notices = {
             UpdateCard()

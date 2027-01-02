@@ -447,15 +447,18 @@ private fun Toggle(row: Int, label: String, shape: Shape, on: Boolean, onChange:
 
 // ---- Planes in range
 
+/** What tapping one in a list does. */
+const val SEE_DETAILS = "See its details"
+
 /** All of them, and it scrolls. */
 @Composable
-fun PlaneList(screen: Screen, modifier: Modifier = Modifier, onChoose: () -> Unit = {}) =
-    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(GAP)) { inRange(screen, onChoose) }
+fun PlaneList(screen: Screen, modifier: Modifier = Modifier) =
+    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(GAP)) { inRange(screen) }
 
-fun LazyListScope.inRange(screen: Screen, onChoose: () -> Unit = {}) {
+fun LazyListScope.inRange(screen: Screen) {
     val planes = screen.inRange
     if (planes.isEmpty()) item { NoPlanes() }
-    itemsIndexed(planes, key = { _, it -> it.plane.hex }) { i, plane -> PlaneRow(screen, plane, i, planes.size, false, onChoose) }
+    itemsIndexed(planes, key = { _, it -> it.plane.hex }) { i, plane -> PlaneRow(screen, plane, i, planes.size, small = false) }
 }
 
 /** Only the closest. */
@@ -482,14 +485,15 @@ fun Nothing(words: String) = OneRow(0, 1) {
 }
 
 @Composable
-private fun PlaneRow(screen: Screen, sighting: Sighting, row: Int, of: Int, small: Boolean, onChoose: () -> Unit = {}) {
+private fun PlaneRow(screen: Screen, sighting: Sighting, row: Int, of: Int, small: Boolean) {
     val hex = sighting.plane.hex
     val on = screen.chosen?.plane?.hex == hex
-    val choose = {
-        screen.choose(if (on) null else hex)
-        onChoose()
+    val show = {
+        // Also on the map, for when its details are closed. Picking it again would close its photo there.
+        if (!on) screen.choose(hex)
+        screen.showDetails(hex)
     }
-    OneRow(row, of, Modifier.clickable(onClickLabel = "Highlight on the map", onClick = choose), chosen = on) {
+    OneRow(row, of, Modifier.clickable(onClickLabel = SEE_DETAILS, onClick = show), chosen = on) {
         Icon(painterResource(sighting.plane.shape.icon), contentDescription = null, Modifier.size(if (small) 17.dp else 19.dp))
         Column(Modifier.weight(1f)) {
             NameAndRegistration(
@@ -543,7 +547,7 @@ private val SOURCES = listOf(
     Triple("Map data", "© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"),
     Triple("Satellite", "EOxCloudless by EOX", "https://cloudless.eox.at"),
     Triple("Photos", "hexdb.io", "https://hexdb.io"),
-    Triple("Routes", "Virtual Radar Server", "https://github.com/vradarserver/standing-data"),
+    Triple("Routes, airlines and engines", "Virtual Radar Server", "https://github.com/vradarserver/standing-data"),
 )
 
 /** The credits for everything the app uses. */
@@ -571,12 +575,15 @@ fun SourceList() {
 /** Comes up from the bottom of a phone, and sits in the middle of anything bigger. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Popup(heading: String, sheet: Boolean, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun Popup(heading: String, sheet: Boolean, onClose: () -> Unit, under: String = "", content: @Composable ColumnScope.() -> Unit) {
     val colours = MaterialTheme.colorScheme
     val inside = @Composable { modifier: Modifier ->
         Column(modifier) {
             Row(Modifier.padding(start = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(heading, Modifier.weight(1f).semantics { heading() }, style = title(18))
+                Column(Modifier.weight(1f)) {
+                    Text(heading, Modifier.semantics { heading() }, style = title(18))
+                    if (under.isNotEmpty()) Text(under, color = colours.onSurfaceVariant, style = text(12.5))
+                }
                 IconButton(onClose) {
                     Box(Modifier.size(28.dp).background(colours.surfaceContainerHigh, CircleShape), Alignment.Center) {
                         Icon(painterResource(R.drawable.ic_close), "Close", Modifier.size(16.dp))

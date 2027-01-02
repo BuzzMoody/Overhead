@@ -12,6 +12,7 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 | `Quiet.kt` | Tells whether Do Not Disturb or a mode such as Bedtime is on |
 | `PlaneSource.kt` | Gets the aircraft near a position, from adsb.fi |
 | `RouteBook.kt`, `Route.kt` | Looks up where an aircraft is going, and checks that it makes sense |
+| `FactBook.kt` | Looks up airlines, engines and countries |
 | `Photos.kt` | Finds an aircraft's photo |
 | `CourseMap.kt` | Draws where aircraft are, where one has been and where it's heading |
 | `Maps.kt` | Draws the map that goes behind them: streets or satellite |
@@ -23,6 +24,7 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 | `AlertText.kt` | The words of an alert |
 | `Alerts.kt` | Notifications |
 | `Earlier.kt`, `EarlierList.kt` | Saves the alerts from the last day, searches them, and lists them on the screen |
+| `Details.kt`, `DetailsPopup.kt` | What there is to say about one aircraft, and the pop-up that says it |
 | `SettingsStore.kt` | Saves the settings |
 | `MainActivity.kt` | Starts the screen, and asks for permissions |
 | `Layouts.kt` | Lays the screen out for phones, open and half-open Folds, and tablets |
@@ -98,6 +100,22 @@ give away where you were. ADS-B Exchange needs it, because its links to the past
 kind of aircraft, and hyphens and accents don't count. An aircraft can be more than one kind, so a police helicopter is under
 both **Helicopters** and **Police**. The search isn't saved, and the latest few on the main screen are never filtered.
 
+## An aircraft's details
+
+A tap in either list opens them, and so does the **i** on the map's card. For an aircraft that's near you they come from the last
+check, so they change with it. If it leaves, they stay as they were. One in **In range** is also picked on the map, for when the
+pop-up closes.
+
+For an earlier alert, they say what it was doing then, which is saved with the alert, and what it's doing now, which adsb.fi
+is asked once. An alert from a version that saved less has gaps. The line between the airports only has the aircraft on it
+if it's still on the same flight.
+
+Each thing is looked up by itself, so one that can't be reached doesn't hold up the rest. Anything unknown is left out. The time
+that's left is the straight line to the airport at the speed it's going, to the nearest 5 minutes, so it's only a guess.
+
+The route is just the two airports. What the pilots filed, the gates and the timetable come from airlines and air traffic
+control, and only paid services have them.
+
 ## Pausing
 
 **Pause** cancels everything the service is doing and releases the wake lock, so there's no location and no checks. The
@@ -167,7 +185,8 @@ own API is US$10 for 10,000 requests a month, which is about one every four minu
 **Destinations** come from [Virtual Radar Server's standing data](https://github.com/vradarserver/standing-data), which is
 in the public domain (CC0). It lists the airports for each airline callsign, in one small file per airline. Aircraft don't
 send where they're going, and the lists can be out of date, so a destination is only shown if the aircraft is roughly on the
-way there. Small aircraft aren't listed.
+way there. Small aircraft aren't listed. The airlines' names, each type's engines and each country's range of addresses come from
+the same place, and are kept for a month.
 
 **Photos** are found with [hexdb.io](https://hexdb.io), which is free without a key for a project only you use. An app that
 other people can use needs a paid plan. Some photos are from Planespotters.net. Show them as they are, credit the
@@ -212,7 +231,7 @@ Yellow and ink, like the signs at an airport, with aircraft as the shapes you'd 
 - **B612**, made for Airbus cockpit screens, is for titles and figures. **Google Sans Flex** is for the rest.
 - **Shapes:** airliner, light plane, helicopter and military. They point north, and turn to face the way they're flying.
 - **Maps** have you in the middle and north at the top. A solid line is where an aircraft has been and dots are where it's
-  heading. In the app, tap an aircraft to see its course. The faint ones are too far away to alert for.
+  heading. In the app, tap an aircraft on it to see its course. The faint ones are too far away to alert for.
 - **Photos in the app** open across the whole card, and you move to the middle of the map that's left. A phone's map gets
   taller to make room. On a wide map, the photo is on the left instead. The distances on the map stay the same size.
 - **Alerts:** the map is always the big picture. The aircraft's photo is in the corner, or nothing if there isn't one.

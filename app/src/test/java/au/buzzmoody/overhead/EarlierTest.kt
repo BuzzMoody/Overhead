@@ -92,11 +92,14 @@ class EarlierTest {
     }
 
     @Test
-    fun `alerts from before registrations were saved are still there`() {
+    fun `alerts from before registrations and details were saved are still there`() {
         val saved = """{"at":${NOW.epochSecond},"hex":"7c6da0","shape":"AIRLINER","name":"Boeing 737-800","to":"Perth",""" +
             """"ft":14325,"look":"W","km":12,"lat":-37.8,"lon":144.8}"""
         file.writeText("[$saved]")
-        assertEquals(listOf(alert(0).copy(kind = Kind.OTHER, registration = null)), PastAlerts(file, NOW).all.value)
+        val old = alert(0).copy(
+            kind = Kind.OTHER, registration = null, callsign = null, owner = null, speedKnots = null, climbFtPerMin = null, track = null,
+        )
+        assertEquals(listOf(old), PastAlerts(file, NOW).all.value)
     }
 
     @Test

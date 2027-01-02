@@ -12,7 +12,8 @@ class PlaneTest {
         val plane = Plane.parseAll(
             """{"ac":[{"hex":"7c6da0","type":"adsb_icao","flight":"QFA771  ","r":"VH-VXU","t":"B738",
             "desc":"BOEING 737-800","ownOp":"QANTAS AIRWAYS LIMITED","alt_baro":14325,"gs":370.1,"track":274.49,
-            "baro_rate":2720,"lat":-37.601267,"lon":144.169882,"seen_pos":0.237}],"total":1}""",
+            "baro_rate":2720,"year":"2003","squawk":"4240","nav_altitude_mcp":36000,"mach":0.548,"wd":297,"ws":33,"oat":-17,
+            "lat":-37.601267,"lon":144.169882,"seen_pos":0.237}],"total":1}""",
         ).single()
 
         assertEquals("QFA771", plane.callsign)
@@ -22,6 +23,8 @@ class PlaneTest {
         assertEquals(14_325, plane.altitudeFt)
         assertEquals(370.1, plane.speedKnots!!, 0.0)
         assertEquals(Kind.COMMERCIAL, plane.kind)
+        assertEquals(listOf("B738", 2003, "4240", 36_000), plane.run { listOf(typeCode, built, squawk, setAltitudeFt) })
+        assertEquals(listOf(0.548, 297.0, 33.0, -17), plane.run { listOf(mach, windFrom, windKnots, outsideC) })
     }
 
     @Test
@@ -92,6 +95,9 @@ class PlaneTest {
         assertEquals("Pel-air Aviation (NSW Ambulance)", tidyName("PEL-AIR AVIATION PTY LTD (NSW AMBULANCE)"))
         assertEquals("Robinson R-44 Raven", tidyName("ROBINSON R-44 Raven"))
         assertEquals("ATR 72-600", tidyName("ATR 72-600"))
+        assertEquals("The Scout Association of Australia", tidyName("THE SCOUT ASSOCIATION OF AUSTRALIA"))
+        assertEquals("De Havilland DHC-2 Beaver", tidyName("DE HAVILLAND DHC-2 Beaver"))
+        assertEquals("Pegasus Air Services", tidyName("PEGASUS AIR SERVICES PTY LTD"))
     }
 
     @Test

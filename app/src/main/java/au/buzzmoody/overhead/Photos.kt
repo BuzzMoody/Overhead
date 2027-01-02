@@ -34,17 +34,25 @@ object Photos {
     private const val LARGE = 1280
 
     private val found = Collections.synchronizedMap(
-        object : LinkedHashMap<String, Photo?>() {
-            override fun removeEldestEntry(eldest: Map.Entry<String, Photo?>) = size > MOST_REMEMBERED
+        object : LinkedHashMap<String, Known>() {
+            override fun removeEldestEntry(eldest: Map.Entry<String, Known>) = size > MOST_REMEMBERED
         },
     )
 
     /** Blocks, so call it off the main thread. */
     @Throws(IOException::class)
-    fun of(hex: String): Photo? {
+    fun of(hex: String): Photo? = known(hex)?.photo
+
+    /** Who owns a plane, as far as hexdb.io knows. Blocks, so call it off the main thread. */
+    @Throws(IOException::class)
+    fun ownerOf(hex: String): String? = known(hex)?.owner
+
+    /** One at a time, as the map's card and the details can ask about the same plane at once. */
+    @Synchronized
+    private fun known(hex: String): Known? {
         // Addresses that start with ~ are made up by a receiver, so nothing is known about them.
         if (!hex.matches(Regex("[0-9a-f]{6}"))) return null
-        if (hex !in found) found[hex] = fetch("https://hexdb.io/api/v2/aircraft/$hex")?.let { parse(it.decodeToString()) }
+        if (hex !in found) found[hex] = Known.from(fetch("https://hexdb.io/api/v2/aircraft/$hex")?.decodeToString())
         return found[hex]
     }
 
@@ -52,13 +60,15 @@ object Photos {
     @Throws(IOException::class)
     fun pictureOf(plane: Plane): Bitmap? = of(plane.hex)?.let { picture(it.small, SMALL) }
 
-    /** A plane's photo, for the card over the map. Blocks, so call it off the main thread. */
+    /** A plane's photo, for the card over the map and for its details. Blocks, so call it off the main thread. */
     @Throws(IOException::class)
-    fun largeOf(hex: String): LargePhoto? {
+    fun largeOf(hex: String): LargePhoto? = synchronized(gettingLarge) {
         latest(hex)?.let { return it }
         val photo = of(hex) ?: return null
-        return LargePhoto(picture(photo.large, LARGE) ?: return null, photo).also { latest = hex to it }
+        LargePhoto(picture(photo.large, LARGE) ?: return null, photo).also { latest = hex to it }
     }
+
+    private val gettingLarge = Any()
 
     /** In memory only, so that unfolding the phone doesn't fetch the same one again. */
     @Volatile private var latest: Pair<String, LargePhoto>? = null
@@ -77,12 +87,24 @@ object Photos {
         return if (picture.width > widest) picture.scale(widest, picture.height * widest / picture.width) else picture
     }
 
+    private class Known(val photo: Photo?, val owner: String?) {
+        companion object {
+            fun from(json: String?) = Known(json?.let(::parse), json?.let(::parseOwner))
+        }
+    }
+
+    internal fun parseOwner(json: String): String? = read(json).run {
+        if (isNull("registered_owner")) null else getString("registered_owner").trim().ifEmpty { null }
+    }
+
+    private fun read(json: String): JSONObject = try {
+        JSONObject(json)
+    } catch (e: JSONException) {
+        throw IOException("hexdb.io's answer made no sense", e)
+    }
+
     internal fun parse(json: String): Photo? {
-        val images = try {
-            JSONObject(json).optJSONObject("images")
-        } catch (e: JSONException) {
-            throw IOException("hexdb.io's answer made no sense", e)
-        } ?: return null
+        val images = read(json).optJSONObject("images") ?: return null
         fun text(key: String) = if (images.isNull(key)) null else images.optString(key).ifBlank { null }
         fun address(key: String) = text(key)?.takeIf { it.startsWith("https://") }
         val small = address("thumbnail")
