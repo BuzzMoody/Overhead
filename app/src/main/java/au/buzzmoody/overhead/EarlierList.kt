@@ -65,7 +65,7 @@ fun Hours(screen: Screen, heading: String) {
 
 private val HOURS = listOf(12 to "12 h", 24 to "24 h")
 
-/** With [narrow], there's only room for how long ago they were. */
+/** With [narrow], there's only room for how long ago they were, and that goes under the name. */
 fun LazyListScope.earlier(screen: Screen, narrow: Boolean = false) {
     if (screen.earlier.isEmpty()) item { NoAlerts(screen) }
     for ((day, alerts) in screen.earlier.byDay(screen.now)) {
@@ -84,14 +84,25 @@ private fun NoAlerts(screen: Screen) = Nothing("No alerts in the last ${screen.s
 private fun AlertRow(screen: Screen, alert: PastAlert, row: Int, of: Int, clock: Boolean = false, narrow: Boolean = false) {
     val links = LocalUriHandler.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val ago = ago(alert.at, screen.now)
     OneRow(row, of, Modifier.clickable(onClickLabel = "Open on ADS-B Exchange") { links.openUri(alert.link) }) {
         Icon(painterResource(alert.shape.icon), contentDescription = null, Modifier.size(19.dp))
         Column(Modifier.weight(1f)) {
-            Text(alert.name, style = text(13, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(alert.details(short = narrow), color = muted, style = text(11), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            NameAndRegistration(alert.name, alert.registration, text(13, FontWeight.SemiBold))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    alert.details(short = narrow),
+                    Modifier.weight(1f).alignByBaseline(),
+                    color = muted,
+                    style = text(11),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (narrow) Text(ago, Modifier.alignByBaseline(), style = title(12))
+            }
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(ago(alert.at, screen.now), style = title(12.5))
+        if (!narrow) Column(horizontalAlignment = Alignment.End) {
+            Text(ago, style = title(12.5))
             if (clock) {
                 Text(clock(LocalTime.ofInstant(alert.at, ZoneId.systemDefault())), color = muted, style = text(11))
             }

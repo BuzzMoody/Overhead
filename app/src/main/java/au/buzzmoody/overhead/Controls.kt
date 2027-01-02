@@ -74,6 +74,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -491,11 +492,10 @@ private fun PlaneRow(screen: Screen, sighting: Sighting, row: Int, of: Int, smal
     OneRow(row, of, Modifier.clickable(onClickLabel = "Highlight on the map", onClick = choose), chosen = on) {
         Icon(painterResource(sighting.plane.shape.icon), contentDescription = null, Modifier.size(if (small) 17.dp else 19.dp))
         Column(Modifier.weight(1f)) {
-            Text(
+            NameAndRegistration(
                 sighting.plane.name,
-                style = text(if (small) 12 else 13, FontWeight.SemiBold),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                sighting.plane.registration,
+                text(if (small) 12 else 13, FontWeight.SemiBold),
             )
             Text(
                 sighting.whereToLook,
@@ -507,6 +507,13 @@ private fun PlaneRow(screen: Screen, sighting: Sighting, row: Int, of: Int, smal
         }
         Text(sighting.away, style = title(if (small) 12.5 else 13.5))
     }
+}
+
+/** Such as "Boeing 737-800 · VH-VXU". The name stands out more, but if there's little room, it's cut short. */
+@Composable
+fun NameAndRegistration(name: String, registration: String?, style: TextStyle) = Row {
+    Text(name, Modifier.weight(1f, fill = false), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (registration != null) Text(" · $registration", fontWeight = FontWeight.Normal, style = style, maxLines = 1)
 }
 
 @Composable
