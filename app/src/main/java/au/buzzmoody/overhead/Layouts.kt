@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -42,6 +43,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
@@ -87,9 +90,10 @@ fun Layouts(screen: Screen, fold: FoldingFeature?) {
     val showSources = { opened = Opened.SOURCES }
     val showNearby = { opened = Opened.NEARBY }
     // Kept here so that it's still there after folding or unfolding.
-    var search by rememberSaveable(stateSaver = SearchSaver) { mutableStateOf(Search()) }
+    var look by rememberSaveable(stateSaver = LookSaver) { mutableStateOf(Look()) }
+    val listed = listed(screen, look) { look = it }
     val showEarlier = {
-        search = Search()
+        look = Look()
         opened = Opened.EARLIER
     }
     // So that it doesn't cover the map.
@@ -111,8 +115,8 @@ fun Layouts(screen: Screen, fold: FoldingFeature?) {
                         val crease = with(LocalDensity.current) { (fold?.bounds?.centerY() ?: 0).toDp() }
                         Tabletop(screen, bottom, crease - top, showEarlier, showSources)
                     }
-                    Arranged.WIDE -> Wide(screen, bottom, search, { search = it }, showSources)
-                    Arranged.WIDEST -> Widest(screen, bottom, search, { search = it }, showSources)
+                    Arranged.WIDE -> Wide(screen, bottom, listed, showSources)
+                    Arranged.WIDEST -> Widest(screen, bottom, listed, showSources)
                     Arranged.TALL -> Tall(screen, bottom, showNearby, showEarlier, showSources)
                 }
             }
@@ -126,18 +130,27 @@ fun Layouts(screen: Screen, fold: FoldingFeature?) {
                     PlaneList(screen)
                     Hint("Tap an aircraft to see its details.")
                 }
-                Opened.EARLIER -> Popup(EARLIER_HEADING, sheet = arranged == Arranged.PHONE, { opened = null }) {
-                    EarlierList(screen, search, { search = it })
-                }
+                Opened.EARLIER -> Popup(
+                    EARLIER_HEADING,
+                    sheet = arranged == Arranged.PHONE,
+                    onClose = { opened = null },
+                    top = {
+                        EarlierTop(listed, screen.today, heading = {
+                            Text(EARLIER_HEADING, it.padding(start = 4.dp).semantics { heading() }, style = title(18))
+                        }) { opened = null }
+                    },
+                ) { EarlierList(screen, listed) }
                 null -> {}
             }
             // Over the list it's from, so that closing it goes back there.
             screen.details?.let { details ->
-                DetailsPopup(screen, details, sheet = arranged == Arranged.PHONE, onMap = {
-                    opened = null
-                    if (screen.chosen?.plane?.hex != details.hex) screen.choose(details.hex)
-                    screen.showDetails(null)
-                })
+                key(details.hex) {
+                    DetailsPopup(screen, details, sheet = arranged == Arranged.PHONE, onMap = {
+                        opened = null
+                        if (screen.chosen?.plane?.hex != details.hex) screen.choose(details.hex)
+                        screen.showDetails(null)
+                    })
+                }
             }
         }
     }
@@ -251,7 +264,7 @@ private fun Tabletop(screen: Screen, bottom: Dp, crease: Dp, showEarlier: () -> 
 private val CREASE = 22.dp
 
 @Composable
-private fun Wide(screen: Screen, bottom: Dp, search: Search, onSearch: (Search) -> Unit, showSources: () -> Unit) {
+private fun Wide(screen: Screen, bottom: Dp, listed: Listed, showSources: () -> Unit) {
     var side by rememberSaveable { mutableStateOf(Side.RULES) }
     Column {
         TopBar(screen, example = true)
@@ -268,7 +281,10 @@ private fun Wide(screen: Screen, bottom: Dp, search: Search, onSearch: (Search) 
                 ) { side = it }
                 when (side) {
                     Side.NEARBY -> PlaneList(screen)
-                    Side.EARLIER -> EarlierList(screen, search, onSearch)
+                    Side.EARLIER -> Column {
+                        EarlierTop(listed, screen.today, heading = { Heading(EARLIER_HEADING, it.padding(start = 12.dp)) })
+                        EarlierList(screen, listed)
+                    }
                     Side.RULES -> Settled(gap = 14.dp) {
                         screen.notices()
                         Distances(screen, small = true)
@@ -289,22 +305,26 @@ private enum class Side { RULES, NEARBY, EARLIER }
 private val SIDE = 324.dp
 
 @Composable
-private fun Widest(screen: Screen, bottom: Dp, search: Search, onSearch: (Search) -> Unit, showSources: () -> Unit) {
+private fun Widest(screen: Screen, bottom: Dp, listed: Listed, showSources: () -> Unit) {
     Column {
         TopBar(screen, example = true)
         Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = bottom), Arrangement.spacedBy(18.dp)) {
             if (screen.hasEarlier) {
                 val list = rememberLazyListState()
                 HideKeyboardOnDrag(list)
+                val lines = lines(screen, listed)
                 LazyColumn(Modifier.width(262.dp).fillMaxHeight(), list, verticalArrangement = Arrangement.spacedBy(GAP)) {
                     if (screen.settings.on) {
                         item { Heading("In range · ${screen.inRange.size}", Modifier.padding(start = 12.dp, bottom = 8.dp)) }
                         inRange(screen)
-                        item { Spacer(Modifier.height(4.dp)) }
                     }
-                    item { Hours(screen, "$EARLIER_HEADING · ${screen.count(search)}") }
-                    if (screen.past.isNotEmpty()) item { SearchBox(search, Modifier.padding(bottom = 4.dp), onSearch) }
-                    earlier(screen, search, narrow = true)
+                    item { EarlierTop(listed, screen.today, heading = { Heading(EARLIER_HEADING, it.padding(start = 12.dp)) }) }
+                    if (listed.look.words == null) {
+                        item { DayBars(listed, screen.today) }
+                        item { DayRow(listed, screen.today) }
+                    }
+                    if (listed.day?.since != null) item { TypeChips(listed) }
+                    lines(lines, screen, narrow = true)
                 }
             }
             RadarOrPaused(screen, Modifier.weight(1f).fillMaxHeight(), 26.dp, tall = true)

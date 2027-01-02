@@ -23,7 +23,8 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 | `Sky.kt` | Distances, directions, and whether the sun is up |
 | `AlertText.kt` | The words of an alert |
 | `Alerts.kt` | Notifications |
-| `Earlier.kt`, `EarlierList.kt` | Saves the alerts from the last day, searches them, and lists them on the screen |
+| `PastAlerts.kt` | The database of every alert, and how it's searched |
+| `Earlier.kt`, `EarlierList.kt` | What a past alert is, what to search for, and the list of them on the screen |
 | `Details.kt`, `DetailsPopup.kt` | What there is to say about one aircraft, and the pop-up that says it |
 | `SettingsStore.kt` | Saves the settings |
 | `MainActivity.kt` | Starts the screen, and asks for permissions |
@@ -87,18 +88,34 @@ near you, so its card says that.
 
 ## Past alerts
 
-Each alert is added to `alerts.json` as it's sent, with what it said, so the list doesn't ask the internet for anything.
-It's in the folder that Android leaves out of backups. Anything older than 24 hours is taken out at the next check or the next
-time the app starts. Example alerts aren't saved.
+Each alert is added to `alerts.db` as it's sent, with what it said, so the list doesn't ask the internet for anything. It's
+in the folder that Android leaves out of backups and out of moves to a new phone. Nothing is ever taken out. 100,000 alerts
+are about 20 MB. Example alerts aren't saved.
 
-An aircraft that's still in range is left out of **Earlier**, as the app already lists it. It shows there once it has gone.
+Up to version 1.1.1, the alerts from the last day were in `alerts.json`. They're copied the first time the database is opened,
+and then that file is deleted.
+
+An aircraft that's still in range is left out of **Earlier** for up to half an hour, as the app already lists it. It shows
+there once it has gone. Its earlier visits are always there.
+
+**How many times** an aircraft has been over is how many alerts there are with its transponder address or its registration. So
+it doesn't count times when there was no alert, such as while paused, in Do Not Disturb or when it was too far away. Addresses
+that start with `~` are made up by receivers and used again, so those don't count as the same aircraft.
+
+**A missing registration** is filled in when the app is opened, as versions up to 1.1.1 didn't save them. It comes from another
+alert for the same address, or from the address itself if it's Australian, as those are in the same order as the registrations.
+The rest are looked up with hexdb.io, once for each aircraft.
+
+The list only ever gets one day, or 50 alerts at a time while searching. So nothing on the screen should ever need all of
+them at once. Days start at midnight where the phone is now. A day with more than 12 alerts is split into hours, and the latest
+ones are open until there are five aircraft in view.
 
 The position that's saved is the aircraft's, rounded to about 10 km. With the direction and distance, an exact one would
 give away where you were. ADS-B Exchange needs it, because its links to the past don't move the map to the aircraft.
 
-`Search` looks through the saved alerts on the phone. Each word has to be somewhere in the type, registration, destination or
-kind of aircraft, and hyphens and accents don't count. An aircraft can be more than one kind, so a police helicopter is under
-both **Helicopters** and **Police**. The search isn't saved, and the latest few on the main screen are never filtered.
+`Search` says what to look for, and `PastAlerts` finds it in the database. Each word has to be somewhere in the type,
+registration, destination or kind of aircraft, and hyphens and accents don't count. An aircraft can be more than one kind, so a
+police helicopter is under both **Helicopters** and **Police**. The search isn't saved, and the latest few on the main screen are never filtered.
 
 ## An aircraft's details
 
@@ -107,7 +124,8 @@ check, so they change with it. If it leaves, they stay as they were. One in **In
 pop-up closes.
 
 For an earlier alert, they say what it was doing then, which is saved with the alert, and what it's doing now, which adsb.fi
-is asked once. An alert from a version that saved less has gaps. The line between the airports only has the aircraft on it
+is asked once. An alert from a version that saved less has gaps. Tapping one of the other times it was over you shows that alert
+instead. The line between the airports only has the aircraft on it
 if it's still on the same flight.
 
 Each thing is looked up by itself, so one that can't be reached doesn't hold up the rest. Anything unknown is left out. The time
@@ -221,6 +239,35 @@ How aircraft are told apart, in this order:
 - **Military:** marked as military in the data.
 - **Commercial:** a callsign like an airline's, with three letters and then a number.
 
+## Keeping it smooth
+
+A phone that draws 120 times a second has 8 ms for each frame. Building a screenful of rows takes longer than that, so how
+it's built matters more than how long the list is:
+
+- **It's ready before it opens.** `listed` follows today's alerts while the main screen is open, so that the list is never empty
+  first and filled in while the sheet is moving. The sheet is always as tall as it can be, so it never changes size either.
+- **It's built a little at a time.** `framesSince` counts frames, for two rows in each until there's a screenful, and then
+  the buttons.
+- **A row only gets what it shows,** and not the whole `Screen`, which is a new one each time anything changes. So a row
+  isn't built again just because there was a check.
+- **Single drawings** do for things that are small and repeated, such as the bars.
+- **Ready-made code:** `baseline-prof.txt` tells Android to compile the app ahead of time. It does that the night after an
+  install, so for a fair comparison do it yourself: `adb shell cmd package compile -m speed-profile -f au.buzzmoody.overhead.debug`.
+
+Debug builds are several times slower than releases. Don't judge how smooth something is, or measure it, with one. `./gradlew
+installTrial` puts a build on the phone that's as fast as a release. It takes the place of a debug build, and keeps what's
+saved in it.
+
+To measure something, clear the counts, do it a few times, and read them:
+
+```
+adb shell dumpsys gfxinfo au.buzzmoody.overhead.debug reset
+adb shell dumpsys gfxinfo au.buzzmoody.overhead.debug
+```
+
+The 99th percentile should be under 8 ms, and no frame over 16 ms. `dumpsys meminfo` and `dumpsys batterystats` do the same for
+memory and battery.
+
 ## How it looks
 
 Yellow and ink, like the signs at an airport, with aircraft as the shapes you'd see from below.
@@ -249,6 +296,7 @@ You need Java 21 and the Android SDK, with `ANDROID_HOME` set. Android Studio is
 
 - `./gradlew lintDebug testDebugUnitTest` runs the checks.
 - `./gradlew installDebug` puts it on a connected phone. It has its own ID, so it doesn't replace the released app.
+- `./gradlew installTrial` does the same with a build that's as fast as a release, for trying it out.
 
 ## Screenshots
 

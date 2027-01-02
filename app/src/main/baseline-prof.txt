@@ -1,0 +1,4 @@
+# What Android compiles ahead of time, so that the first taps after an install are smooth too: all of the app's own code.
+# The libraries bring their own lists.
+HSPLau/buzzmoody/overhead/**->**(**)**
+Lau/buzzmoody/overhead/**;

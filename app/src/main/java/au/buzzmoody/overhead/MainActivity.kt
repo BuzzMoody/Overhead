@@ -37,6 +37,8 @@ import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import java.io.IOException
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -137,8 +139,10 @@ class Screen(
     val nearby: Nearby?,
     /** Why there are no planes, if something is in the way. */
     val problem: String?,
-    /** The alerts from the last day, with the newest first. */
-    val past: List<PastAlert>,
+    /** The latest alerts, with the newest first. Null for the moment it takes to get them. */
+    val past: List<Visit>?,
+    /** How many alerts there have been for each plane in range, by its hex. */
+    val times: Map<String, Int>,
     val now: Instant,
     /** The plane that was picked on the map or in the list. */
     val chosen: Sighting?,
@@ -158,20 +162,29 @@ class Screen(
     val watch: (Boolean) -> Unit,
     val choose: (hex: String?) -> Unit,
     val openPhoto: (Boolean) -> Unit,
-    /** Takes a plane's hex or a [PastAlert.id], or null to close them. */
+    /** Takes the hex of a plane that's near you, or null to close them. */
     val showDetails: (of: String?) -> Unit,
+    val showAlert: (PastAlert) -> Unit,
     val sendExample: () -> Unit,
     /** An update, or asking for permission. Usually nothing. */
     val notices: @Composable () -> Unit,
 ) {
     val inRange: List<Sighting> = nearby?.inRange(settings).orEmpty()
 
-    /** The past alerts to show. */
-    val earlier: List<PastAlert> = past.earlier(settings.earlierHours, inRange, now)
+    /** The alerts that aren't listed as past yet. */
+    val stillHere: Set<String> = past.orEmpty().stillHere(inRange, now)
+
+    /** The latest past alerts. */
+    val earlier: List<Visit> = past.orEmpty().filterNot { it.alert.id in stillHere }
 
     /** Whether there's any use for a list of them. */
-    val hasEarlier = settings.on || past.isNotEmpty()
+    val hasEarlier = settings.on || !past.isNullOrEmpty()
+
+    /** The date where you are. */
+    val today: LocalDate = LocalDate.ofInstant(now, ZoneId.systemDefault())
 }
+
+private const val LATEST = 50
 
 @Composable
 private fun MainScreen(tapped: TappedAlert?) {
@@ -181,7 +194,10 @@ private fun MainScreen(tapped: TappedAlert?) {
     val problem by WatchService.currentStatus.collectAsStateWithLifecycle()
     val quiet by remember { quiet(context) }.collectAsStateWithLifecycle(isQuiet(context))
     val nearby by WatchService.currentNearby.collectAsStateWithLifecycle()
-    val past by remember { PastAlerts.of(context).all }.collectAsStateWithLifecycle()
+    val history = remember { PastAlerts.of(context) }
+    // Enough that there are still some after leaving out the ones that are in range.
+    val past = history.follow { find(Search(), LATEST, emptySet()).visits }
+    LaunchedEffect(Unit) { history.addRegistrations(Photos::registrationOf) }
     val now by remember { Ticker().times() }.collectAsStateWithLifecycle(Instant.now())
 
     var access by remember { mutableStateOf(Access.of(context)) }
@@ -198,6 +214,9 @@ private fun MainScreen(tapped: TappedAlert?) {
     // Kept here so that it's still open after the phone unfolds.
     var photoOf by rememberSaveable { mutableStateOf<String?>(null) }
     var detailsOf by rememberSaveable { mutableStateOf<String?>(null) }
+    var openAlert by remember { mutableStateOf<PastAlert?>(null) }
+    // After the screen was turned, for example.
+    LaunchedEffect(Unit) { if (openAlert == null) openAlert = detailsOf?.let { history.withId(it) } }
     LaunchedEffect(tapped) {
         if (tapped == null) return@LaunchedEffect
         detailsOf = null
@@ -213,19 +232,23 @@ private fun MainScreen(tapped: TappedAlert?) {
     var lastShown by remember { mutableStateOf<Sighting?>(null) }
     LaunchedEffect(shown) { if (shown != null) lastShown = shown }
 
+    val inRange = sky?.inRange(settings).orEmpty().map { it.plane }
+    val times = history.follow(inRange.map { it.hex to it.registration }.toSet()) { timesFor(inRange) }
+
     val screen = Screen(
         settings = settings,
         nearby = sky,
         problem = problem,
         past = past,
+        times = times.orEmpty(),
         now = now,
         chosen = sighting,
         // Not until it has looked, as the plane may still be there.
-        gone = chosen?.takeIf { fromAlert && sky != null && sighting == null }?.let { Gone.of(it, past, now) },
+        gone = chosen?.takeIf { fromAlert && sky != null && sighting == null }?.let { Gone.of(it, past.orEmpty().map(Visit::alert), now) },
         photoOpen = photoOf != null && photoOf == chosen,
         details = detailsOf?.let { of ->
             shown?.let { Details(it, current = true) }
-                ?: past.find { it.id == of }?.let { Details(it) }
+                ?: openAlert?.takeIf { it.id == of }?.let { Details(it) }
                 ?: lastShown?.takeIf { it.plane.hex == of }?.let { Details(it, current = false) }
         },
         tapped = tapped,
@@ -245,6 +268,10 @@ private fun MainScreen(tapped: TappedAlert?) {
         },
         openPhoto = { open -> photoOf = if (open) chosen else null },
         showDetails = { detailsOf = it },
+        showAlert = {
+            openAlert = it
+            detailsOf = it.id
+        },
         sendExample = { scope.launch { sendExample(context.applicationContext, settings.map) } },
         notices = {
             UpdateCard()

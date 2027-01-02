@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import java.util.concurrent.TimeUnit
@@ -43,7 +44,6 @@ class DetailsPopupTest {
     )
     private val light = Plane(DrawnPhotos.WITHOUT, Position(-37.84, 144.99), registration = "VH-102", type = "Cessna 172S")
     private val nearby = WatchService.currentNearby as MutableStateFlow
-    private val past = PastAlerts.of(app).all as MutableStateFlow
     private lateinit var screen: ActivityController<MainActivity>
 
     @Before
@@ -57,7 +57,6 @@ class DetailsPopupTest {
     fun close() {
         screen.finish()
         nearby.value = null
-        past.value = emptyList()
     }
 
     private fun sky(vararg planes: Plane) {
@@ -141,7 +140,7 @@ class DetailsPopupTest {
 
     @Test
     fun `an earlier alert says what it said, and where the aircraft is now`() {
-        past.value = listOf(PastAlert.of(Sighting(airliner.copy(hex = "00000a"), here), Instant.now()))
+        haveAlerted(PastAlert.of(Sighting(airliner.copy(hex = "00000a"), here), Instant.now()))
         FoundPlanes.there = listOf(airliner.copy(hex = "00000a", position = Position(-35.5, 149.0), altitudeFt = 6_200, built = 2014))
         sky()
         open()
@@ -154,11 +153,49 @@ class DetailsPopupTest {
 
     @Test
     fun `an earlier alert says if the aircraft can't be found`() {
-        past.value = listOf(PastAlert.of(Sighting(airliner.copy(hex = "00000a"), here), Instant.now()))
+        haveAlerted(PastAlert.of(Sighting(airliner.copy(hex = "00000a"), here), Instant.now()))
         sky()
         open()
         tap("Airbus A320")
         assertTrue("Not in the air, or too far from a receiver" in words())
+    }
+
+    private fun visit(daysAgo: Long, altitudeFt: Int) =
+        PastAlert.of(Sighting(airliner.copy(altitudeFt = altitudeFt), here), Instant.now() - Duration.ofDays(daysAgo))
+
+    @Test
+    fun `it lists the other times an aircraft was over you`() {
+        // The first is the one for the aircraft that's in range now.
+        haveAlerted(visit(0, 18_900), visit(1, 20_100), visit(2, 20_200), visit(30, 20_300), visit(40, 20_400), visit(50, 20_500))
+        open()
+        openList()
+        assertTrue("6×" in words())
+        tap("Airbus A320")
+        // Without the latest alerts, on the screen behind it.
+        fun details() = words().dropWhile { it != "Where it's going" }
+        fun listed() = details().mapNotNull { Regex("[\\d,]+(?= ft · N)").find(it)?.value }
+        assertTrue("Other times over you · 5" in words())
+        assertEquals(listOf("20,100", "20,200", "20,300"), listed())
+        tap("Show 2 more")
+        assertEquals(listOf("20,100", "20,200", "20,300", "20,400", "20,500"), listed())
+        tap("Yesterday")
+        assertTrue(details().any { it.startsWith("When it alerted · Yesterday, ") })
+        assertTrue("20,100 ft" in details())
+        assertEquals(listOf("18,900", "20,200", "20,300", "20,400", "20,500"), listed())
+        // It was loaded again by now.
+        screen.recreate()
+        settle()
+        assertTrue("20,100 ft" in details())
+    }
+
+    @Test
+    fun `it says if an aircraft has only been over once`() {
+        haveAlerted(visit(0, 18_900))
+        open()
+        openList()
+        assertFalse("1×" in words())
+        tap("Airbus A320")
+        assertTrue("None yet" in words())
     }
 
     @Test

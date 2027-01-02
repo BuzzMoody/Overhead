@@ -26,8 +26,6 @@ data class Settings(
     val nightPolice: Boolean = true,
     val map: MapKind = MapKind.STREETS,
     val sound: AlertSound = AlertSound.GLASS,
-    /** How far back the list of past alerts goes. */
-    val earlierHours: Int = 24,
 ) {
     val mostLowKm get() = if (extended) EXTENDED_LOW_KM else NORMAL_LOW_KM
     val mostHighKm get() = if (extended) EXTENDED_HIGH_KM else NORMAL_HIGH_KM

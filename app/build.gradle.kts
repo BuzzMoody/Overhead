@@ -37,6 +37,12 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.findByName("release")
         }
+        // As fast as a release, and it takes the place of a debug build with everything that's saved in it.
+        create("trial") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 
     // The map library is large, so it's only included for the processors in today's phones, and compressed.

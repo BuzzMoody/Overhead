@@ -1,31 +1,22 @@
 package au.buzzmoody.overhead
 
-import android.content.Context
-import android.util.Log
-import java.io.File
-import java.io.IOException
+import androidx.compose.runtime.Immutable
 import java.text.Normalizer
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONException
-import org.json.JSONObject
 
 /** An alert that was sent, with what it said. */
+@Immutable
 data class PastAlert(
     val at: Instant,
     val hex: String,
@@ -72,6 +63,9 @@ data class PastAlert(
             AircraftType.POLICE.takeIf { kind == Kind.POLICE },
         )
 
+    /** The one of its [types] that says most about it. */
+    val mainType: AircraftType get() = types.maxBy { if (it > AircraftType.HELICOPTER) it.ordinal else 0 }
+
     /** Such as "To Perth · 14,325 ft · W, 12 km". If there's little room, where to look is left out first. */
     fun details(short: Boolean = false): String {
         val look = "$direction, ${if (km < 1) "<1" else km} km"
@@ -114,20 +108,26 @@ enum class AircraftType(val label: String) {
     POLICE("Police"),
 }
 
-/** Which past alerts to list. All of them, if it's empty. */
+/** Which past alerts to list, from any day. All of them, if it's empty. */
 data class Search(val words: String = "", val types: Set<AircraftType> = emptySet()) {
     val isEmpty get() = words.isBlank() && types.isEmpty()
 
-    /** Any of the types will do, but every word has to be somewhere. Hyphens and accents don't matter, so VHVXU finds VH-VXU. */
-    fun finds(alert: PastAlert): Boolean {
-        if (types.isNotEmpty() && types.none { it in alert.types }) return false
-        val about = (listOfNotNull(alert.name, alert.registration, alert.destination) + alert.types.map { it.label }).map(::plain)
-        return words.split(' ').map(::plain).all { word -> about.any { word in it } }
-    }
+    /** Each of these has to be somewhere in what [about] gives. */
+    val plainWords: List<String> get() = words.split(' ').map(::plain).filter(String::isNotEmpty)
 
-    private fun plain(words: String) =
-        Normalizer.normalize(words, Normalizer.Form.NFD).filter(Char::isLetterOrDigit).lowercase(Locale.ROOT)
+    companion object {
+        /** What the words of a search are looked for in. Hyphens and accents don't matter, so VHVXU finds VH-VXU. */
+        fun about(alert: PastAlert): String =
+            (listOfNotNull(alert.name, alert.registration, alert.destination) + alert.types.map { it.label }).joinToString(" ", transform = ::plain)
+
+        fun plain(words: String) =
+            Normalizer.normalize(words, Normalizer.Form.NFD).filter(Char::isLetterOrDigit).lowercase(Locale.ROOT)
+    }
 }
+
+/** An alert, and how many [times] there has been one for the same aircraft, with this one. */
+@Immutable
+data class Visit(val alert: PastAlert, val times: Int)
 
 /** Such as "9 min ago". */
 fun ago(at: Instant, now: Instant): String {
@@ -135,126 +135,81 @@ fun ago(at: Instant, now: Instant): String {
     return when {
         minutes < 1 -> "Just now"
         minutes < 60 -> "$minutes min ago"
-        else -> "${minutes / 60} h ago"
+        minutes < A_DAY -> "${minutes / 60} h ago"
+        minutes < 2 * A_DAY -> "1 day ago"
+        else -> "${minutes / A_DAY} days ago"
     }
 }
 
-/** The ones from the last [hours]. Any that are still [inRange] are left out, as the app already lists those. */
-fun List<PastAlert>.earlier(hours: Int, inRange: List<Sighting>, now: Instant): List<PastAlert> {
-    val here = inRange.map { it.plane.hex }.toMutableSet()
-    // Only the newest for each, as it may have come past before too.
-    return filterNot { here.remove(it.hex) }.filter { it.at > now - Duration.ofHours(hours.toLong()) }
+private const val A_DAY = 24 * 60
+
+/**
+ * The alerts for aircraft that are still [inRange], which the app already lists. Only from this time past, not ones from
+ * when they've been here before. None alerts twice in that long.
+ */
+fun List<Visit>.stillHere(inRange: List<Sighting>, now: Instant): Set<String> {
+    val here = inRange.map { it.plane.hex }.toSet()
+    return map { it.alert }.filter { it.hex in here && it.at > now - Spotter.FORGET_AFTER }.map { it.id }.toSet()
 }
 
-/** Newest first, under "Today" and "Yesterday". */
-fun List<PastAlert>.byDay(now: Instant, zone: ZoneId = ZoneId.systemDefault()): Map<String, List<PastAlert>> {
-    val today = LocalDate.ofInstant(now, zone)
-    return groupBy { if (LocalDate.ofInstant(it.at, zone) < today) "Yesterday" else "Today" }
+/** Such as "Today", "Yesterday" or "Wed 30 Dec". */
+fun dayOf(at: Instant, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): String = LocalDate.ofInstant(at, zone).named(today)
+
+fun LocalDate.named(today: LocalDate): String = when {
+    // Also if the clock has been put back.
+    this >= today -> "Today"
+    this == today.minusDays(1) -> "Yesterday"
+    else -> written("EEE d MMM", today)
 }
 
-/** Keeps the alerts from the last day in a file, and lets the screen follow them. */
-class PastAlerts(private val file: File, now: Instant = Instant.now()) {
-    private val state = MutableStateFlow(read().since(now))
+/** With the year, unless it's this one. */
+private fun LocalDate.written(pattern: String, today: LocalDate): String =
+    format(DateTimeFormatter.ofPattern(if (year == today.year) pattern else "$pattern yyyy", Locale.ENGLISH))
 
-    /** Newest first. */
-    val all: StateFlow<List<PastAlert>> = state
+/** Newest first, under the day that they were on. */
+fun List<Visit>.byDay(today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Map<String, List<Visit>> =
+    groupBy { dayOf(it.alert.at, today, zone) }
 
-    suspend fun add(alert: PastAlert) {
-        state.update { (listOf(alert) + it).since(alert.at) }
-        save()
-    }
+/** What's picked in the list of past alerts. */
+data class Look(
+    /** Null for today, also once it's tomorrow. */
+    val day: LocalDate? = null,
+    val types: Set<AircraftType> = emptySet(),
+    /** Null unless it's looking for words, which it does on every day. */
+    val words: String? = null,
+    /** The hours that were tapped, so they're open if they'd be closed, or the other way around. */
+    val tapped: Set<Int> = emptySet(),
+) {
+    fun on(day: LocalDate, today: LocalDate) = copy(day = day.takeIf { it < today }, tapped = emptySet())
 
-    suspend fun forgetOld(now: Instant) {
-        val before = state.value
-        state.update { it.since(now) }
-        if (state.value.size < before.size) save()
-    }
+    fun tap(hour: Int) = copy(tapped = if (hour in tapped) tapped - hour else tapped + hour)
 
-    private fun List<PastAlert>.since(now: Instant) = filter { it.at > now - KEEP_FOR }
-
-    private fun read(): List<PastAlert> = try {
-        if (file.exists()) parse(file.readText()) else emptyList()
-    } catch (e: IOException) {
-        Log.w(TAG, "Couldn't read past alerts", e)
-        emptyList()
-    } catch (e: JSONException) {
-        Log.w(TAG, "Couldn't read past alerts", e)
-        emptyList()
-    }
-
-    private suspend fun save() = withContext(Dispatchers.IO) { write() }
-
-    @Synchronized
-    private fun write() {
-        try {
-            // So that the old one is still whole if this is stopped halfway.
-            val new = File(file.path + ".new")
-            new.writeText(JSONArray(state.value.map(::write)).toString())
-            if (!new.renameTo(file)) throw IOException("Couldn't replace $file")
-        } catch (e: IOException) {
-            Log.w(TAG, "Couldn't save past alerts", e)
-        }
-    }
-
-    private fun write(alert: PastAlert) = JSONObject()
-        .put("at", alert.at.epochSecond)
-        .put("hex", alert.hex)
-        .put("shape", alert.shape.name)
-        .put("kind", alert.kind.name)
-        .put("name", alert.name)
-        // Left out if they're null.
-        .put("reg", alert.registration)
-        .put("to", alert.destination)
-        .put("ft", alert.altitudeFt)
-        .put("look", alert.direction)
-        .put("km", alert.km)
-        .put("lat", alert.around.lat)
-        .put("lon", alert.around.lon)
-        .put("call", alert.callsign)
-        .put("owner", alert.owner)
-        .put("type", alert.typeCode)
-        .put("built", alert.built)
-        .put("knots", alert.speedKnots)
-        .put("climb", alert.climbFtPerMin)
-        .put("track", alert.track)
-
-    private fun parse(json: String): List<PastAlert> {
-        val list = JSONArray(json)
-        return (0 until list.length()).map { list.getJSONObject(it) }.map {
-            PastAlert(
-                at = Instant.ofEpochSecond(it.getLong("at")),
-                hex = it.getString("hex"),
-                shape = Shape.entries.find { shape -> shape.name == it.getString("shape") } ?: Shape.AIRLINER,
-                kind = Kind.entries.find { kind -> kind.name == it.optString("kind") } ?: Kind.OTHER,
-                name = it.getString("name"),
-                registration = if (it.has("reg")) it.getString("reg") else null,
-                destination = if (it.has("to")) it.getString("to") else null,
-                altitudeFt = if (it.has("ft")) it.getInt("ft") else null,
-                direction = it.getString("look"),
-                km = it.getInt("km"),
-                around = Position(it.getDouble("lat"), it.getDouble("lon")),
-                callsign = if (it.has("call")) it.getString("call") else null,
-                owner = if (it.has("owner")) it.getString("owner") else null,
-                typeCode = if (it.has("type")) it.getString("type") else null,
-                built = if (it.has("built")) it.getInt("built") else null,
-                speedKnots = if (it.has("knots")) it.getDouble("knots") else null,
-                climbFtPerMin = if (it.has("climb")) it.getInt("climb") else null,
-                track = if (it.has("track")) it.getDouble("track") else null,
-            )
-        }
-    }
-
-    companion object {
-        private const val TAG = "Overhead"
-        private val KEEP_FOR = Duration.ofHours(24)
-        @Volatile private var instance: PastAlerts? = null
-
-        /** Not in the phone's backups, as it's only good for a day. */
-        fun of(context: Context): PastAlerts = instance ?: synchronized(this) {
-            instance ?: PastAlerts(File(context.noBackupFilesDir, "alerts.json")).also { instance = it }
-        }
-    }
+    fun tap(type: AircraftType) = copy(types = if (type in types) types - type else types + type, tapped = emptySet())
 }
+
+/** The alerts from one hour of a day, such as from 6 pm. */
+class Hour(val hour: Int, val visits: List<Visit>) {
+    /** How many there are of each type, with each alert only under the one that says most about it. */
+    val types: List<Pair<AircraftType, Int>> =
+        visits.groupingBy { it.alert.mainType }.eachCount().toList().sortedBy { it.first }
+}
+
+/** Newest first. With only a few, they don't need hours, and there are none. */
+fun List<Visit>.byHour(zone: ZoneId = ZoneId.systemDefault()): List<Hour> =
+    if (size <= A_FEW) emptyList() else groupBy { it.alert.at.atZone(zone).hour }.map { (hour, visits) -> Hour(hour, visits) }
+
+private const val A_FEW = 12
+
+/** The latest hours are open, until there are enough aircraft in them. This is the first of those. */
+fun List<Hour>.openFrom(): Int? {
+    var visits = 0
+    return firstOrNull { hour ->
+        visits += hour.visits.size
+        visits >= ENOUGH
+    }?.hour ?: lastOrNull()?.hour
+}
+
+private const val ENOUGH = 5
 
 /** The time, for as long as the screen follows it. */
 class Ticker {

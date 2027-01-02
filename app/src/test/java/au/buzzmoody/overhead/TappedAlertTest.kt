@@ -33,21 +33,19 @@ class TappedAlertTest {
     private val here = Position(-37.81, 144.96)
     private val near = Sighting(Plane("000001", Position(-37.77, 144.96), "AAA101", type = "Airbus A320"), here)
     private val other = Sighting(Plane("000002", Position(-37.84, 144.99), "AAA102", type = "Cessna 172S"), here)
-    private val past = PastAlerts.of(app).all as MutableStateFlow
     private val nearby = WatchService.currentNearby as MutableStateFlow
     private var screen: ActivityController<MainActivity>? = null
 
     @Before
     fun `put two aircraft in the sky`() {
         SettingsStore.of(app).update { Settings(on = true) }
-        past.value = listOf(PastAlert.of(near, Instant.now()))
+        haveAlerted(PastAlert.of(near, Instant.now()))
         nearby.value = Nearby(here, listOf(near, other), LocalTime.NOON)
     }
 
     @After
     fun close() {
         screen?.finish()
-        past.value = emptyList()
         nearby.value = null
     }
 

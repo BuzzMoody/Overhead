@@ -29,8 +29,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,14 +50,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.io.File
 import java.io.IOException
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Something that's being looked up, and whether it's [done]. With no [value] then, there isn't one, or it couldn't be reached. */
@@ -88,9 +91,10 @@ fun DetailsPopup(screen: Screen, details: Details, sheet: Boolean, onMap: () -> 
     val now = if (details.alert == null) null else lookUp(hex) { AdsbFi.plane(hex) }
     val plane = details.plane.knowing(now?.value)
     val facts = factsAbout(plane)
+    val visits = remember(context) { PastAlerts.of(context) }.follow(plane.registration) { allFor(hex, plane.registration) }
 
     Popup(details.name, sheet, onClose = { screen.showDetails(null) }, under = plane.summary(facts)) {
-        Everything(screen, details, plane, photo, leg, now, facts)
+        Everything(screen, details, plane, photo, leg, now, facts, visits)
         Buttons(details, onMap)
     }
 }
@@ -104,8 +108,11 @@ private fun ColumnScope.Everything(
     leg: Lookup<Leg>,
     now: Lookup<Plane>?,
     facts: Facts,
+    visits: List<PastAlert>?,
 ) {
-    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
+    val scope = rememberCoroutineScope()
+    val scroll = rememberScrollState()
+    Column(Modifier.weight(1f, fill = false).verticalScroll(scroll), Arrangement.spacedBy(14.dp)) {
         PhotoOf(details, photo)
         Group("Where it's going") {
             // Only on the line if it's still on that flight.
@@ -115,14 +122,20 @@ private fun ColumnScope.Everything(
         val sighting = details.sighting
         if (sighting != null) {
             Group(if (details.current) "Right now" else "When it was last seen") { Facts(sighting.doing()) }
-        } else {
-            details.alert?.let { alert ->
-                val time = clock(LocalTime.ofInstant(alert.at, ZoneId.systemDefault()))
-                Group("When it alerted · $time") { Facts(details.alertSaid()) }
-            }
-            Group("Right now") { Now(now, screen.nearby?.here) }
         }
-        Group("The aircraft") { Facts(plane.identity(facts, LocalDate.ofInstant(screen.now, ZoneId.systemDefault()).year)) }
+        details.alert?.let { alert ->
+            val day = dayOf(alert.at, screen.today).takeUnless { it == "Today" }
+            Group("When it alerted · ${listOfNotNull(day, clock(alert.at)).joinToString(", ")}") { Facts(details.alertSaid()) }
+        }
+        if (visits != null) {
+            OtherVisits(screen, details.others(visits, screen.now)) {
+                screen.showAlert(it)
+                // What the alert said is further up.
+                scope.launch { scroll.animateScrollTo(0) }
+            }
+        }
+        if (sighting == null) Group("Right now") { Now(now, screen.nearby?.here) }
+        Group("The aircraft") { Facts(plane.identity(facts, screen.today.year)) }
     }
 }
 
@@ -271,6 +284,40 @@ private fun Now(lookup: Lookup<Plane>?, here: Position?) {
         else -> Nothing("Not in the air, or too far from a receiver")
     }
 }
+
+/** The other times it has been over you. Tapping one shows that one instead. */
+@Composable
+private fun OtherVisits(screen: Screen, others: List<PastAlert>, onTap: (PastAlert) -> Unit) {
+    val count = if (others.isEmpty()) "" else " · %,d".format(Locale.ENGLISH, others.size)
+    Group("Other times over you$count") {
+        if (others.isEmpty()) Nothing("None yet")
+        var most by rememberSaveable { mutableIntStateOf(OTHERS_AT_FIRST) }
+        val shown = others.take(most)
+        val more = minOf(others.size - shown.size, OTHERS_MORE)
+        val rows = shown.size + if (more > 0) 1 else 0
+        Rows {
+            shown.forEachIndexed { i, alert ->
+                OneRow(i, rows, Modifier.clickable(onClickLabel = "See what it was doing") { onTap(alert) }) {
+                    Column(Modifier.weight(1f)) {
+                        Text(dayOf(alert.at, screen.today), style = text(13, FontWeight.SemiBold))
+                        Text(
+                            alert.details(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = text(11),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(clock(alert.at), style = title(12.5))
+                }
+            }
+            if (more > 0) LinkRow("Show $more more", shown.size, rows) { most += OTHERS_MORE }
+        }
+    }
+}
+
+private const val OTHERS_AT_FIRST = 3
+private const val OTHERS_MORE = 50
 
 /** Two to a row. */
 @Composable
