@@ -4,11 +4,13 @@ import android.content.Context
 import android.util.Log
 import java.io.File
 import java.io.IOException
+import java.text.Normalizer
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +30,8 @@ data class PastAlert(
     val at: Instant,
     val hex: String,
     val shape: Shape,
+    /** [Kind.OTHER] for alerts that were saved before this was. */
+    val kind: Kind,
     val name: String,
     /** Also null for alerts that were saved before this was. */
     val registration: String?,
@@ -44,6 +48,19 @@ data class PastAlert(
         get() = "https://globe.adsbexchange.com/?icao=$hex&lat=${around.lat}&lon=${around.lon}&zoom=10" +
             "&showTrace=${LocalDate.ofInstant(at, ZoneOffset.UTC)}&timestamp=${at.epochSecond}"
 
+    /** What it's found under. */
+    val types: Set<AircraftType>
+        get() = setOfNotNull(
+            when (shape) {
+                Shape.AIRLINER -> AircraftType.AIRLINER
+                Shape.LIGHT_PLANE -> AircraftType.LIGHT_PLANE
+                Shape.HELICOPTER -> AircraftType.HELICOPTER
+                Shape.MILITARY -> AircraftType.MILITARY
+            },
+            AircraftType.MILITARY.takeIf { kind == Kind.MILITARY },
+            AircraftType.POLICE.takeIf { kind == Kind.POLICE },
+        )
+
     /** Such as "To Perth · 14,325 ft · W, 12 km". If there's little room, where to look is left out first. */
     fun details(short: Boolean = false): String {
         val look = "$direction, ${if (km < 1) "<1" else km} km"
@@ -56,6 +73,7 @@ data class PastAlert(
             at = at,
             hex = sighting.plane.hex,
             shape = sighting.plane.shape,
+            kind = sighting.plane.kind,
             name = sighting.plane.title,
             registration = sighting.plane.registration,
             destination = sighting.leg?.to?.place,
@@ -67,6 +85,30 @@ data class PastAlert(
 
         private fun Double.toTenths() = (this * 10).roundToInt() / 10.0
     }
+}
+
+/** What to look for in the list. An aircraft can be more than one of these, such as a police helicopter. */
+enum class AircraftType(val label: String) {
+    AIRLINER("Airliners"),
+    LIGHT_PLANE("Light planes"),
+    HELICOPTER("Helicopters"),
+    MILITARY("Military"),
+    POLICE("Police"),
+}
+
+/** Which past alerts to list. All of them, if it's empty. */
+data class Search(val words: String = "", val types: Set<AircraftType> = emptySet()) {
+    val isEmpty get() = words.isBlank() && types.isEmpty()
+
+    /** Any of the types will do, but every word has to be somewhere. Hyphens and accents don't matter, so VHVXU finds VH-VXU. */
+    fun finds(alert: PastAlert): Boolean {
+        if (types.isNotEmpty() && types.none { it in alert.types }) return false
+        val about = (listOfNotNull(alert.name, alert.registration, alert.destination) + alert.types.map { it.label }).map(::plain)
+        return words.split(' ').map(::plain).all { word -> about.any { word in it } }
+    }
+
+    private fun plain(words: String) =
+        Normalizer.normalize(words, Normalizer.Form.NFD).filter(Char::isLetterOrDigit).lowercase(Locale.ROOT)
 }
 
 /** Such as "9 min ago". */
@@ -140,6 +182,7 @@ class PastAlerts(private val file: File, now: Instant = Instant.now()) {
         .put("at", alert.at.epochSecond)
         .put("hex", alert.hex)
         .put("shape", alert.shape.name)
+        .put("kind", alert.kind.name)
         .put("name", alert.name)
         // Left out if they're null.
         .put("reg", alert.registration)
@@ -157,6 +200,7 @@ class PastAlerts(private val file: File, now: Instant = Instant.now()) {
                 at = Instant.ofEpochSecond(it.getLong("at")),
                 hex = it.getString("hex"),
                 shape = Shape.entries.find { shape -> shape.name == it.getString("shape") } ?: Shape.AIRLINER,
+                kind = Kind.entries.find { kind -> kind.name == it.optString("kind") } ?: Kind.OTHER,
                 name = it.getString("name"),
                 registration = if (it.has("reg")) it.getString("reg") else null,
                 destination = if (it.has("to")) it.getString("to") else null,

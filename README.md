@@ -8,10 +8,11 @@ shows its notifications.
   <img src=".github/screenshots/open-fold.png" width="48%" alt="Overhead on an open foldable phone, with a map and list of the aircraft around you on the left, and the settings and past alerts on the right">
 </p>
 <p align="center">
-  <img src=".github/screenshots/phone.png" width="24%" alt="Overhead on a phone, with the map above the latest alerts and the settings">
-  <img src=".github/screenshots/phone-photo.png" width="24%" alt="An aircraft picked on the map, with its photo open above it">
-  <img src=".github/screenshots/phone-dark.png" width="24%" alt="The first screen in dark mode">
-  <img src=".github/screenshots/phone-quiet.png" width="24%" alt="The same screen in Do Not Disturb, which says that alerts are off until it ends">
+  <img src=".github/screenshots/phone.png" width="19%" alt="Overhead on a phone, with the map above the latest alerts and the settings">
+  <img src=".github/screenshots/phone-photo.png" width="19%" alt="An aircraft picked on the map, with its photo open above it">
+  <img src=".github/screenshots/phone-dark.png" width="19%" alt="The first screen in dark mode">
+  <img src=".github/screenshots/phone-earlier.png" width="19%" alt="The alerts from the last day with Airliners chosen, under a search box and buttons for each kind of aircraft">
+  <img src=".github/screenshots/phone-quiet.png" width="19%" alt="The first screen in Do Not Disturb, which says that alerts are off until it ends">
 </p>
 <p align="center">
   <img src=".github/screenshots/half-open-fold.png" width="38%" alt="Overhead on a half-open foldable, with the map above the crease, and the settings and latest alerts below it">
@@ -35,7 +36,8 @@ shows its notifications.
   in the middle of what's left.
 - **Remembers what flew over.** Under **Earlier** are your alerts from the last 12 or 24 hours, whichever you choose: what each
   aircraft was, its registration, where it was going, how high it was and how long ago. Tap one to see it on ADS-B Exchange
-  as it was then.
+  as it was then. Search them by type, registration or destination, or pick which kinds to list: airliners, light planes,
+  helicopters, military or police.
 - **Fits your screen,** whether that's a phone, a foldable that's open or standing half open on a table, or a tablet.
 - **Takes you to the aircraft.** Tap an alert, or **View** on it, to see that aircraft's photo and where it is on the app's map. Tap
   **ADSB Exchange** to open it on [that website](https://globe.adsbexchange.com/) instead.
