@@ -1,8 +1,12 @@
 package au.buzzmoody.overhead
 
+import android.content.Context
 import java.io.File
 import java.io.IOException
 import java.time.Duration
+
+/** Lists that anyone may use. */
+const val STANDING_DATA = "https://raw.githubusercontent.com/vradarserver/standing-data/main"
 
 /**
  * Looks up routes in Virtual Radar Server's standing data, which anyone may use. It's a small file for each airline and
@@ -33,14 +37,19 @@ class RouteBook(folder: File, get: (String) -> ByteArray? = { fetch(it) }) {
         val lat = row["Latitude"]?.toDoubleOrNull() ?: return null
         val lon = row["Longitude"]?.toDoubleOrNull() ?: return null
         val place = row["Location"].orEmpty().ifEmpty { row["Name"].orEmpty() }.ifEmpty { code }
-        return Airport(code, place, Position(lat, lon))
+        return Airport(code, place, Position(lat, lon), row["IATA"]?.ifEmpty { null })
     }
 
     private fun file(path: String): String =
-        files.read("$SOURCE/$path", path.replace('/', '_'))?.decodeToString().orEmpty()
+        files.read("$STANDING_DATA/$path", path.replace('/', '_'))?.decodeToString().orEmpty()
 
-    private companion object {
-        const val SOURCE = "https://raw.githubusercontent.com/vradarserver/standing-data/main"
-        val KEEP_FOR: Duration = Duration.ofDays(7)
+    companion object {
+        private val KEEP_FOR: Duration = Duration.ofDays(7)
+        @Volatile private var instance: RouteBook? = null
+
+        /** The same one for the service and the screen, so that they don't both write a file at once. */
+        fun of(context: Context): RouteBook = instance ?: synchronized(this) {
+            instance ?: RouteBook(File(context.cacheDir, "routes")).also { instance = it }
+        }
     }
 }

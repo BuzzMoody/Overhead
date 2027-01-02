@@ -187,10 +187,10 @@ fun Radar(screen: Screen, modifier: Modifier, corners: Dp, aspect: Float? = null
                 val onHeader = { tall: Int -> header = tall }
                 screen.chosen?.let {
                     val details = listOfNotNull(it.plane.callsign, it.whereToLook).joinToString(" · ")
-                    Chosen(it.plane.shape, it.plane.name, it.away, details, it.plane.link, photo, credit, onHeader, onClose)
+                    Chosen(it.plane.shape, it.plane.name, it.away, details, it.plane.link, { screen.showDetails(it.plane.hex) }, photo, credit, onHeader, onClose)
                 }
                 screen.gone?.let {
-                    Chosen(it.shape, it.name, away = null, it.why, it.link, photo, credit, onHeader, onClose)
+                    Chosen(it.shape, it.name, away = null, it.why, it.link, it.alert?.let { past -> { screen.showDetails(past.id) } }, photo, credit, onHeader, onClose)
                 }
             }
             Row(Modifier.align(Alignment.BottomStart).padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
@@ -257,6 +257,7 @@ private fun Chosen(
     away: String?,
     details: String,
     link: String,
+    onDetails: (() -> Unit)?,
     photo: CardPhoto?,
     credit: Photo?,
     onHeader: (height: Int) -> Unit,
@@ -320,9 +321,13 @@ private fun Chosen(
                     )
                 }
             }
-            IconButton({ links.openUri(link) }, Modifier.size(width = if (photo == null) 44.dp else 36.dp, height = 44.dp)) {
+            IconButton(onDetails ?: { links.openUri(link) }, Modifier.size(width = if (photo == null) 44.dp else 36.dp, height = 44.dp)) {
                 Box(Modifier.size(28.dp).background(colours.surfaceContainerHigh, CircleShape), Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_open), "Open on ADS-B Exchange", Modifier.size(15.dp), tint = colours.onSurface)
+                    if (onDetails != null) {
+                        Icon(painterResource(R.drawable.ic_info), SEE_DETAILS, Modifier.size(20.dp), tint = colours.onSurface)
+                    } else {
+                        Icon(painterResource(R.drawable.ic_open), "Open on ADS-B Exchange", Modifier.size(15.dp), tint = colours.onSurface)
+                    }
                 }
             }
             IconButton(onClose, Modifier.size(width = 36.dp, height = 44.dp)) {

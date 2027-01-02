@@ -53,7 +53,7 @@ class WatchService : LifecycleService() {
     private val alerts by lazy { Alerts(this) }
     private var spotter = Spotter()
     private val source: PlaneSource = AdsbFi
-    private val routes by lazy { RouteBook(File(cacheDir, "routes")) }
+    private val routes by lazy { RouteBook.of(this) }
     private val maps by lazy { Maps(this) }
     private val past by lazy { PastAlerts.of(this) }
     private var watching: Job? = null

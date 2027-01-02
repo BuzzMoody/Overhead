@@ -10,12 +10,24 @@ interface PlaneSource {
     /** Blocks until there's an answer, so call it off the main thread. */
     @Throws(IOException::class)
     fun planesNear(position: Position, radiusKm: Int): List<Plane>
+
+    /** The plane with this address, wherever it is. Null if it isn't in the air, or nothing can hear it. Blocks too. */
+    @Throws(IOException::class)
+    fun plane(hex: String): Plane?
 }
 
 /** adsb.fi's open data: free for personal use, up to one request a second, credited with a link in the app. */
 object AdsbFi : PlaneSource {
-    override fun planesNear(position: Position, radiusKm: Int): List<Plane> {
-        val reply = fetch(address(position, radiusKm)) ?: throw IOException("adsb.fi has moved")
+    override fun planesNear(position: Position, radiusKm: Int): List<Plane> = ask(address(position, radiusKm))
+
+    override fun plane(hex: String): Plane? {
+        // Addresses that start with ~ are made up by a receiver, and change.
+        if (!hex.matches(Regex("[0-9a-f]{6}"))) return null
+        return ask("https://opendata.adsb.fi/api/v2/hex/$hex").firstOrNull()
+    }
+
+    private fun ask(address: String): List<Plane> {
+        val reply = fetch(address) ?: throw IOException("adsb.fi has moved")
         return try {
             Plane.parseAll(reply.decodeToString())
         } catch (e: JSONException) {

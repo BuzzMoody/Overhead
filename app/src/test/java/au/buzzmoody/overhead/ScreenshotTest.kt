@@ -63,7 +63,7 @@ import org.robolectric.shadows.ShadowLooper
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], shadows = [SavedMaps::class, DrawnPhotos::class, Folds::class, StoppedClock::class])
+@Config(sdk = [36], shadows = [SavedMaps::class, DrawnPhotos::class, SavedLists::class, FoundPlanes::class, Folds::class, StoppedClock::class])
 class ScreenshotTest {
     private val app: Application = RuntimeEnvironment.getApplication()
 
@@ -116,6 +116,10 @@ class ScreenshotTest {
     fun `phone with past airliners`() = compare("phone-earlier", screen(tap = listOf("Show all", "Airliners")))
 
     @Test
+    @Config(qualifiers = "w412dp-h915dp-notnight-320dpi")
+    fun `phone with an aircraft's details`() = compare("phone-details", screen(detailsOf = "000005"))
+
+    @Test
     @Config(qualifiers = "w852dp-h883dp-notnight-320dpi")
     fun `open fold`() = compare("open-fold", screen())
 
@@ -131,10 +135,18 @@ class ScreenshotTest {
     @Config(qualifiers = "w412dp-h915dp-notnight-320dpi")
     fun alert() = compare("alert", drawAlert())
 
-    /** As it is after tapping an alert for an aircraft, if [photoOf] says which, then after tapping each of the words in [tap]. */
-    private fun screen(fold: FoldingFeature.State? = null, photoOf: String? = null, tap: List<String> = emptyList()): Bitmap {
+    /**
+     * As it is after tapping an alert for an aircraft, if [photoOf] says which, then after tapping each of the words in [tap].
+     * With [detailsOf], it's after tapping that aircraft's alert and opening its details.
+     */
+    private fun screen(
+        fold: FoldingFeature.State? = null,
+        photoOf: String? = null,
+        tap: List<String> = emptyList(),
+        detailsOf: String? = null,
+    ): Bitmap {
         Folds.state = fold
-        val intent = photoOf?.let { TappedAlert.intent(app, it) }
+        val intent = (photoOf ?: detailsOf)?.let { TappedAlert.intent(app, it) }
         val opened = Robolectric.buildActivity(MainActivity::class.java, intent).setup()
         val activity = opened.get()
         settle()
@@ -145,8 +157,12 @@ class ScreenshotTest {
             top(activity).tap(words)
             settle()
         }
+        if (detailsOf != null) {
+            activity.described(SEE_DETAILS)!!.tap()
+            settle()
+        }
         // The same again, for what opened over it.
-        if (tap.isNotEmpty()) top(activity).picture()
+        if (openPopups().isNotEmpty()) top(activity).picture()
         settle()
         val picture = top(activity).picture()
         // Otherwise it's still there for the next test, which then can't finish drawing.
@@ -255,7 +271,9 @@ class ScreenshotTest {
             ),
             Plane(
                 "000005", Position(-37.890, 144.840), "AAA103", registration = "VH-105", type = "Airbus A320",
-                altitudeFt = 18_900, track = 40.0, category = "A3",
+                owner = "Example Airlines", altitudeFt = 18_900, climbFtPerMin = -1_450, speedKnots = 402.0, track = 40.0,
+                category = "A3", typeCode = "A320", built = 2014, squawk = "3105", setAltitudeFt = 11_000, mach = 0.68,
+                windFrom = 292.0, windKnots = 38.0, outsideC = -22,
             ),
             Plane(
                 "000006", Position(-37.760, 145.113), registration = "VH-106",
@@ -323,6 +341,9 @@ class SavedMaps {
 @Implements(Photos::class)
 class DrawnPhotos {
     @Implementation
+    fun ownerOf(hex: String): String? = null
+
+    @Implementation
     fun largeOf(hex: String): LargePhoto? {
         if (hex == WITHOUT) return null
         val picture = createBitmap(1200, 800)
@@ -340,6 +361,32 @@ class DrawnPhotos {
     companion object {
         /** An aircraft that has no photo. */
         const val WITHOUT = "00000f"
+    }
+}
+
+/** Stands in for the lists of routes, airlines and types, with a few made-up ones. */
+@Implements(SavedFiles::class)
+class SavedLists {
+    @Implementation
+    fun read(address: String, name: String): ByteArray? = when (address.substringAfter("/main/")) {
+        "routes/schema-01/A/AAA-all.csv" -> "Callsign,AirportCodes\nAAA103,YPPH-YSCB"
+        "airports/schema-01/Y/YP.csv" -> "Code,Name,IATA,Location,Latitude,Longitude\nYPPH,Perth Airport,PER,Perth,-31.9403,115.967"
+        "airports/schema-01/Y/YS.csv" -> "Code,Name,IATA,Location,Latitude,Longitude\nYSCB,Canberra Airport,CBR,Canberra,-35.3069,149.195"
+        "airlines/schema-01/airlines.csv" -> "Name,ICAO\nExample Airlines,AAA"
+        "model-type/schema-01/A.csv" -> "ICAO,Engines,EngineTypeCode,SpeciesCode\nA320,2,J,L"
+        "code-blocks/schema-01/code-blocks.csv" -> "Bitmask,SignificantBitmask,CountryISO2\n000000,F00000,AU"
+        else -> null
+    }?.encodeToByteArray()
+}
+
+/** Stands in for asking adsb.fi where an aircraft is now. */
+@Implements(AdsbFi::class)
+class FoundPlanes {
+    @Implementation
+    fun plane(hex: String): Plane? = there.find { it.hex == hex }
+
+    companion object {
+        @Volatile var there = emptyList<Plane>()
     }
 }
 

@@ -123,13 +123,21 @@ fun Layouts(screen: Screen, fold: FoldingFeature?) {
                     sheet = arranged == Arranged.PHONE,
                     onClose = { opened = null },
                 ) {
-                    PlaneList(screen, onChoose = { opened = null })
-                    Hint("Tap an aircraft to highlight it on the map.")
+                    PlaneList(screen)
+                    Hint("Tap an aircraft to see its details.")
                 }
                 Opened.EARLIER -> Popup(EARLIER_HEADING, sheet = arranged == Arranged.PHONE, { opened = null }) {
                     EarlierList(screen, search, { search = it })
                 }
                 null -> {}
+            }
+            // Over the list it's from, so that closing it goes back there.
+            screen.details?.let { details ->
+                DetailsPopup(screen, details, sheet = arranged == Arranged.PHONE, onMap = {
+                    opened = null
+                    if (screen.chosen?.plane?.hex != details.hex) screen.choose(details.hex)
+                    screen.showDetails(null)
+                })
             }
         }
     }

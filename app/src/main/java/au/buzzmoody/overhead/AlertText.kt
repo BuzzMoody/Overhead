@@ -5,6 +5,9 @@ import kotlin.math.roundToInt
 
 private const val KM_PER_NAUTICAL_MILE = 1.852
 
+/** From knots, such as "685 km/h". */
+fun kmh(knots: Double): String = "${(knots * KM_PER_NAUTICAL_MILE).roundToInt()} km/h"
+
 /** The words of an alert. Plain text, with the most useful parts first, so that it also reads well on a watch. */
 data class AlertText(val title: String, val short: String, val full: String)
 
@@ -15,7 +18,7 @@ fun Sighting.toText(): AlertText {
     val look = "Look ${compass(bearing)},$up $away away"
 
     val altitude = plane.height
-    val speed = plane.speedKnots?.let { "${(it * KM_PER_NAUTICAL_MILE).roundToInt()} km/h" }
+    val speed = plane.speedKnots?.let(::kmh)
     val climb = plane.climbFtPerMin?.let {
         when {
             it > 300 -> "climbing"
@@ -26,8 +29,7 @@ fun Sighting.toText(): AlertText {
     val height = listOfNotNull(altitude, climb).joinToString(" and ").ifEmpty { null }
     val movement = sentence(height, speed)
     val course = sentence(leg?.let { "from ${it.from.place}" }, plane.track?.let { "heading ${compass(it)}" })
-    // Small planes use their registration as their callsign, often without the start: VH-EXV is EXV.
-    val callsign = plane.callsign?.takeUnless { plane.registration?.replace("-", "")?.endsWith(it) == true }
+    val callsign = plane.callsign.takeUnless { plane.usesRegistration }
     val identity = sentence(callsign, plane.registration, plane.owner)
     // Android only shows the first two lines of these, and the watch can show more.
     val full = listOf(look, movement, course, identity).filter(String::isNotEmpty).joinToString("\n")
@@ -54,6 +56,10 @@ val Plane.title: String
         else -> ""
     } + name
 
+/** Small planes use their registration as their callsign, often without the start: VH-EXV is EXV. */
+val Plane.usesRegistration: Boolean
+    get() = callsign != null && registration?.replace("-", "")?.endsWith(callsign) == true
+
 private val Plane.height get() = altitudeFt?.let(::feet)
 
 /** Such as "14,325 ft". */
@@ -70,4 +76,4 @@ private fun sentence(vararg parts: String?) =
     parts.filterNotNull().joinToString(", ").replaceFirstChar(Char::uppercase)
 
 /** The plane's page on ADS-B Exchange. */
-val Plane.link get() = "https://globe.adsbexchange.com/?icao=$hex"
+val Plane.link: String get() = "https://globe.adsbexchange.com/?icao=$hex"

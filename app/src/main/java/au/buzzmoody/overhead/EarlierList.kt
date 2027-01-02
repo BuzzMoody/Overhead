@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -243,10 +242,9 @@ private fun NoAlerts(screen: Screen) = Nothing("No alerts in the last ${screen.s
 /** With the [clock], it also says what time the alert was. */
 @Composable
 private fun AlertRow(screen: Screen, alert: PastAlert, row: Int, of: Int, clock: Boolean = false, narrow: Boolean = false) {
-    val links = LocalUriHandler.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val ago = ago(alert.at, screen.now)
-    OneRow(row, of, Modifier.clickable(onClickLabel = "Open on ADS-B Exchange") { links.openUri(alert.link) }) {
+    OneRow(row, of, Modifier.clickable(onClickLabel = SEE_DETAILS) { screen.showDetails(alert.id) }) {
         Icon(painterResource(alert.shape.icon), contentDescription = null, Modifier.size(19.dp))
         Column(Modifier.weight(1f)) {
             NameAndRegistration(alert.name, alert.registration, text(13, FontWeight.SemiBold))

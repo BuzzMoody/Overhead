@@ -21,6 +21,20 @@ data class Plane(
     val military: Boolean = false,
     /** What the plane says it is, such as A1 for a light plane. */
     val category: String? = null,
+    /** Short for its type, such as B738. */
+    val typeCode: String? = null,
+    /** The year it was made. */
+    val built: Int? = null,
+    /** Four digits that air traffic control gave it, or that say what's wrong. */
+    val squawk: String? = null,
+    /** The altitude the pilots have told it to go to. */
+    val setAltitudeFt: Int? = null,
+    /** How fast it's going compared with sound. */
+    val mach: Double? = null,
+    /** Where the wind up there comes from. */
+    val windFrom: Double? = null,
+    val windKnots: Double? = null,
+    val outsideC: Int? = null,
 ) {
     val kind: Kind
         get() = when {
@@ -82,6 +96,14 @@ data class Plane(
                 track = o.number("track"),
                 military = o.optInt("dbFlags") and 1 != 0,
                 category = o.text("category"),
+                typeCode = o.text("t"),
+                built = o.text("year")?.toIntOrNull()?.takeIf { it > 1900 },
+                squawk = o.text("squawk"),
+                setAltitudeFt = (o.number("nav_altitude_mcp") ?: o.number("nav_altitude_fms"))?.toInt(),
+                mach = o.number("mach"),
+                windFrom = o.number("wd"),
+                windKnots = o.number("ws"),
+                outsideC = o.number("oat")?.toInt(),
             )
         }
 
@@ -92,15 +114,21 @@ data class Plane(
 }
 
 private val COMPANY_ENDING = Regex(" (PTY|LTD|LIMITED|PTY LTD|PTY LIMITED)\\b\\.?", RegexOption.IGNORE_CASE)
+private val JOINING_WORDS = setOf("AND", "FOR", "OF", "THE")
+
+/** Short words that aren't initials. */
+private val SHORT_WORDS = JOINING_WORDS + setOf("AIR", "CO", "DE", "JET", "NEW", "SKY")
 private val WORD = Regex("[\\p{L}\\d'.&-]+")
 
 /**
- * Turns "BOEING 737-800" into "Boeing 737-800", and leaves out "PTY LTD". Short words and those with digits are left as
- * they are, as in "ATR 72" or "NSW".
+ * Turns "BOEING 737-800" into "Boeing 737-800", and leaves out "PTY LTD". Words with digits are left as they are, and so
+ * are most short ones, as in "ATR 72" or "NSW".
  */
 internal fun tidyName(name: String): String = WORD.replace(name.replace(COMPANY_ENDING, "")) {
     val word = it.value
-    if (word.length <= 3 || word.any { c -> c.isDigit() || c.isLowerCase() }) {
+    if (word in SHORT_WORDS) {
+        if (word in JOINING_WORDS && it.range.first > 0) word.lowercase() else word.lowercase().replaceFirstChar(Char::uppercase)
+    } else if (word.length <= 3 || word.any { c -> c.isDigit() || c.isLowerCase() }) {
         word
     } else {
         word.lowercase().replaceFirstChar(Char::uppercase)
