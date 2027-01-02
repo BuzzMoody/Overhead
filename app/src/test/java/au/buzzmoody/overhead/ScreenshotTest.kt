@@ -16,7 +16,13 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
 import android.view.View
 import android.view.View.MeasureSpec
+import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.get
 import androidx.window.layout.FoldingFeature
@@ -48,6 +54,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
 
 /**
@@ -105,6 +112,10 @@ class ScreenshotTest {
     fun `phone with a photo`() = compare("phone-photo", screen(photoOf = "000001"))
 
     @Test
+    @Config(qualifiers = "w412dp-h915dp-notnight-320dpi")
+    fun `phone with past airliners`() = compare("phone-earlier", screen(tap = listOf("Show all", "Airliners")))
+
+    @Test
     @Config(qualifiers = "w852dp-h883dp-notnight-320dpi")
     fun `open fold`() = compare("open-fold", screen())
 
@@ -120,8 +131,8 @@ class ScreenshotTest {
     @Config(qualifiers = "w412dp-h915dp-notnight-320dpi")
     fun alert() = compare("alert", drawAlert())
 
-    /** As it is after tapping an alert for an aircraft, if [photoOf] says which. */
-    private fun screen(fold: FoldingFeature.State? = null, photoOf: String? = null): Bitmap {
+    /** As it is after tapping an alert for an aircraft, if [photoOf] says which, then after tapping each of the words in [tap]. */
+    private fun screen(fold: FoldingFeature.State? = null, photoOf: String? = null, tap: List<String> = emptyList()): Bitmap {
         Folds.state = fold
         val intent = photoOf?.let { TappedAlert.intent(app, it) }
         val opened = Robolectric.buildActivity(MainActivity::class.java, intent).setup()
@@ -130,11 +141,29 @@ class ScreenshotTest {
         // Lays it out again, which doesn't happen by itself here after it has changed for a fold.
         activity.window.decorView.picture()
         settle()
-        val picture = activity.window.decorView.picture()
+        for (words in tap) {
+            top(activity).tap(words)
+            settle()
+        }
+        // The same again, for what opened over it.
+        if (tap.isNotEmpty()) top(activity).picture()
+        settle()
+        val picture = top(activity).picture()
         // Otherwise it's still there for the next test, which then can't finish drawing.
         opened.finish()
         SavedMaps.missing?.let { fail("There's no $it") }
         return picture
+    }
+
+    /** What opened over the screen, if anything did. */
+    private fun top(activity: Activity): View = (ShadowDialog.getLatestDialog()?.window ?: activity.window).decorView
+
+    private fun View.tap(words: String): Boolean = when (this) {
+        is RootForTest -> semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)
+            .find { it.config.getOrNull(SemanticsProperties.Text).orEmpty().any { text -> text.text == words } }
+            ?.config?.getOrNull(SemanticsActions.OnClick)?.action?.invoke() == true
+        is ViewGroup -> (0 until childCount).any { getChildAt(it).tap(words) }
+        else -> false
     }
 
     /** The map is fetched in the background, once the screen has stopped changing. */
@@ -254,8 +283,16 @@ class ScreenshotTest {
         private fun past(
             minutes: Long, shape: Shape, name: String, registration: String, to: String?, height: Int, direction: String, km: Int,
         ) = PastAlert(
-            MORNING - Duration.ofMinutes(minutes), "past$minutes", shape, name, registration, to, height, direction, km, MELBOURNE,
+            MORNING - Duration.ofMinutes(minutes), "past$minutes", shape, kindOf(name, to), name, registration, to, height, direction,
+            km, MELBOURNE,
         )
+
+        private fun kindOf(name: String, to: String?) = when {
+            name.startsWith("Police") -> Kind.POLICE
+            name.startsWith("C-130J") -> Kind.MILITARY
+            to != null -> Kind.COMMERCIAL
+            else -> Kind.OTHER
+        }
 
         /** Straight behind it, and about 6 km long. */
         private fun trailOf(plane: Plane): List<Position> {

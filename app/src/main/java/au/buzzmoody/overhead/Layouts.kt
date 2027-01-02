@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -85,7 +86,12 @@ fun Layouts(screen: Screen, fold: FoldingFeature?) {
     var opened by rememberSaveable { mutableStateOf<Opened?>(null) }
     val showSources = { opened = Opened.SOURCES }
     val showNearby = { opened = Opened.NEARBY }
-    val showEarlier = { opened = Opened.EARLIER }
+    // Kept here so that it's still there after folding or unfolding.
+    var search by rememberSaveable(stateSaver = SearchSaver) { mutableStateOf(Search()) }
+    val showEarlier = {
+        search = Search()
+        opened = Opened.EARLIER
+    }
     // So that it doesn't cover the map.
     LaunchedEffect(screen.tapped) { if (screen.tapped != null) opened = null }
 
@@ -105,8 +111,8 @@ fun Layouts(screen: Screen, fold: FoldingFeature?) {
                         val crease = with(LocalDensity.current) { (fold?.bounds?.centerY() ?: 0).toDp() }
                         Tabletop(screen, bottom, crease - top, showEarlier, showSources)
                     }
-                    Arranged.WIDE -> Wide(screen, bottom, showSources)
-                    Arranged.WIDEST -> Widest(screen, bottom, showSources)
+                    Arranged.WIDE -> Wide(screen, bottom, search, { search = it }, showSources)
+                    Arranged.WIDEST -> Widest(screen, bottom, search, { search = it }, showSources)
                     Arranged.TALL -> Tall(screen, bottom, showNearby, showEarlier, showSources)
                 }
             }
@@ -120,7 +126,9 @@ fun Layouts(screen: Screen, fold: FoldingFeature?) {
                     PlaneList(screen, onChoose = { opened = null })
                     Hint("Tap an aircraft to highlight it on the map.")
                 }
-                Opened.EARLIER -> Popup(EARLIER_HEADING, sheet = arranged == Arranged.PHONE, { opened = null }) { EarlierList(screen) }
+                Opened.EARLIER -> Popup(EARLIER_HEADING, sheet = arranged == Arranged.PHONE, { opened = null }) {
+                    EarlierList(screen, search, { search = it })
+                }
                 null -> {}
             }
         }
@@ -235,7 +243,7 @@ private fun Tabletop(screen: Screen, bottom: Dp, crease: Dp, showEarlier: () -> 
 private val CREASE = 22.dp
 
 @Composable
-private fun Wide(screen: Screen, bottom: Dp, showSources: () -> Unit) {
+private fun Wide(screen: Screen, bottom: Dp, search: Search, onSearch: (Search) -> Unit, showSources: () -> Unit) {
     var side by rememberSaveable { mutableStateOf(Side.RULES) }
     Column {
         TopBar(screen, example = true)
@@ -252,7 +260,7 @@ private fun Wide(screen: Screen, bottom: Dp, showSources: () -> Unit) {
                 ) { side = it }
                 when (side) {
                     Side.NEARBY -> PlaneList(screen)
-                    Side.EARLIER -> EarlierList(screen)
+                    Side.EARLIER -> EarlierList(screen, search, onSearch)
                     Side.RULES -> Settled(gap = 14.dp) {
                         screen.notices()
                         Distances(screen, small = true)
@@ -273,19 +281,22 @@ private enum class Side { RULES, NEARBY, EARLIER }
 private val SIDE = 324.dp
 
 @Composable
-private fun Widest(screen: Screen, bottom: Dp, showSources: () -> Unit) {
+private fun Widest(screen: Screen, bottom: Dp, search: Search, onSearch: (Search) -> Unit, showSources: () -> Unit) {
     Column {
         TopBar(screen, example = true)
         Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = bottom), Arrangement.spacedBy(18.dp)) {
             if (screen.hasEarlier) {
-                LazyColumn(Modifier.width(262.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(GAP)) {
+                val list = rememberLazyListState()
+                HideKeyboardOnDrag(list)
+                LazyColumn(Modifier.width(262.dp).fillMaxHeight(), list, verticalArrangement = Arrangement.spacedBy(GAP)) {
                     if (screen.settings.on) {
                         item { Heading("In range · ${screen.inRange.size}", Modifier.padding(start = 12.dp, bottom = 8.dp)) }
                         inRange(screen)
                         item { Spacer(Modifier.height(4.dp)) }
                     }
-                    item { Hours(screen, "$EARLIER_HEADING · ${screen.earlier.size}") }
-                    earlier(screen, narrow = true)
+                    item { Hours(screen, "$EARLIER_HEADING · ${screen.count(search)}") }
+                    if (screen.past.isNotEmpty()) item { SearchBox(search, Modifier.padding(bottom = 4.dp), onSearch) }
+                    earlier(screen, search, narrow = true)
                 }
             }
             RadarOrPaused(screen, Modifier.weight(1f).fillMaxHeight(), 26.dp, tall = true)

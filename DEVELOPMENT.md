@@ -22,7 +22,7 @@ Everything is in `app/src/main/java/au/buzzmoody/overhead/`.
 | `Sky.kt` | Distances, directions, and whether the sun is up |
 | `AlertText.kt` | The words of an alert |
 | `Alerts.kt` | Notifications |
-| `Earlier.kt`, `EarlierList.kt` | Saves the alerts from the last day, and lists them on the screen |
+| `Earlier.kt`, `EarlierList.kt` | Saves the alerts from the last day, searches them, and lists them on the screen |
 | `SettingsStore.kt` | Saves the settings |
 | `MainActivity.kt` | Starts the screen, and asks for permissions |
 | `Layouts.kt` | Lays the screen out for phones, open and half-open Folds, and tablets |
@@ -93,6 +93,10 @@ An aircraft that's still in range is left out of **Earlier**, as the app already
 
 The position that's saved is the aircraft's, rounded to about 10 km. With the direction and distance, an exact one would
 give away where you were. ADS-B Exchange needs it, because its links to the past don't move the map to the aircraft.
+
+`Search` looks through the saved alerts on the phone. Each word has to be somewhere in the type, registration, destination or
+kind of aircraft, and hyphens and accents don't count. An aircraft can be more than one kind, so a police helicopter is under
+both **Helicopters** and **Police**. The search isn't saved, and the latest few on the main screen are never filtered.
 
 ## Pausing
 

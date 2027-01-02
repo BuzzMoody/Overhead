@@ -96,7 +96,41 @@ class EarlierTest {
         val saved = """{"at":${NOW.epochSecond},"hex":"7c6da0","shape":"AIRLINER","name":"Boeing 737-800","to":"Perth",""" +
             """"ft":14325,"look":"W","km":12,"lat":-37.8,"lon":144.8}"""
         file.writeText("[$saved]")
-        assertEquals(listOf(alert(0).copy(registration = null)), PastAlerts(file, NOW).all.value)
+        assertEquals(listOf(alert(0).copy(kind = Kind.OTHER, registration = null)), PastAlerts(file, NOW).all.value)
+    }
+
+    @Test
+    fun `looking for words`() {
+        val alert = alert(0).copy(destination = "Malé")
+        fun finds(words: String) = Search(words).finds(alert)
+        for (words in listOf("", " ", "boeing", "737", "737-800", "737800", "VH-VXU", "vhvxu", "vxu", "male", "MALÉ", " boeing  male ", "airliner")) {
+            assertTrue(words, finds(words))
+        }
+        for (words in listOf("airbus", "boeing perth", "boeingvh", "helicopter")) assertFalse(words, finds(words))
+        assertFalse(Search("vxu").finds(alert.copy(registration = null)))
+        assertTrue(Search("helicopter").finds(alert.copy(shape = Shape.HELICOPTER, name = "Robinson R44")))
+    }
+
+    @Test
+    fun `looking for types`() {
+        fun find(vararg types: AircraftType) = Search(types = types.toSet())
+        fun of(plane: Plane) = PastAlert.of(Alerts.EXAMPLE.copy(plane = plane), NOW)
+        val example = Alerts.EXAMPLE.plane
+        val airliner = of(example)
+        val police = of(example.copy(callsign = "POL30", category = "A7"))
+        val army = of(example.copy(callsign = null, military = true, category = "A7"))
+        val jet = of(example.copy(callsign = null, military = true))
+        val light = of(example.copy(callsign = null, category = "A1"))
+        val all = listOf(airliner, police, army, jet, light)
+        fun found(search: Search) = all.filter(search::finds)
+        assertEquals(all, found(find()))
+        assertEquals(listOf(airliner), found(find(AircraftType.AIRLINER)))
+        assertEquals(listOf(light), found(find(AircraftType.LIGHT_PLANE)))
+        assertEquals(listOf(police, army), found(find(AircraftType.HELICOPTER)))
+        assertEquals(listOf(army, jet), found(find(AircraftType.MILITARY)))
+        assertEquals(listOf(police), found(find(AircraftType.POLICE)))
+        assertEquals(listOf(police, light), found(find(AircraftType.POLICE, AircraftType.LIGHT_PLANE)))
+        assertEquals(listOf(police), found(Search("police", setOf(AircraftType.HELICOPTER))))
     }
 
     @Test
