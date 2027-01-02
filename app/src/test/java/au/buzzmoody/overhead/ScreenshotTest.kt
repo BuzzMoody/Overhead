@@ -206,44 +206,56 @@ class ScreenshotTest {
         val MORNING: Instant = Instant.parse("2026-12-29T23:42:00Z")
         val MELBOURNE = Position(-37.81, 144.96)
 
-        /** Not real flights. */
+        /** Not real flights. Almost any three letters after VH belong to someone, so these have numbers. */
         private val SKY = listOf(
             Plane(
-                "000001", Position(-37.700, 144.900), "AAA101", type = "Boeing 737-800",
+                "000001", Position(-37.700, 144.900), "AAA101", registration = "VH-101", type = "Boeing 737-800",
                 altitudeFt = 5_000, track = 165.0, category = "A3",
             ),
             Plane(
-                "000002", Position(-37.697, 144.847), "AAA102", type = "C-130J Hercules",
+                "000002", Position(-37.697, 144.847), "AAA102", registration = "A97-102", type = "C-130J Hercules",
                 altitudeFt = 12_400, track = 340.0, military = true,
             ),
-            Plane("000003", Position(-37.873, 145.067), type = "Cessna 172S", altitudeFt = 2_800, track = 75.0, category = "A1"),
-            Plane("000004", Position(-37.773, 145.010), "POL30", type = "Police helicopter", altitudeFt = 1_600, track = 215.0, category = "A7"),
             Plane(
-                "000005", Position(-37.890, 144.840), "AAA103", type = "Airbus A320",
+                "000003", Position(-37.873, 145.067), registration = "VH-103",
+                type = "Cessna 172S", altitudeFt = 2_800, track = 75.0, category = "A1",
+            ),
+            Plane(
+                "000004", Position(-37.773, 145.010), "POL30", registration = "VH-104",
+                type = "Police helicopter", altitudeFt = 1_600, track = 215.0, category = "A7",
+            ),
+            Plane(
+                "000005", Position(-37.890, 144.840), "AAA103", registration = "VH-105", type = "Airbus A320",
                 altitudeFt = 18_900, track = 40.0, category = "A3",
             ),
-            Plane("000006", Position(-37.760, 145.113), type = "Diamond DA40", altitudeFt = 4_200, track = 290.0, category = "A1"),
+            Plane(
+                "000006", Position(-37.760, 145.113), registration = "VH-106",
+                type = "Diamond DA40", altitudeFt = 4_200, track = 290.0, category = "A1",
+            ),
         )
 
         /** Not real flights either. */
         private val PAST = listOf(
-            past(9, Shape.AIRLINER, "Boeing 737-800", "Perth", 14_300, "W", 12),
-            past(24, Shape.LIGHT_PLANE, "Cessna 172S", null, 2_800, "SE", 8),
-            past(41, Shape.AIRLINER, "Airbus A330-300", "Singapore", 21_000, "NW", 17),
-            past(72, Shape.AIRLINER, "Dash 8 Q400", "Mildura", 8_400, "NW", 9),
-            past(125, Shape.AIRLINER, "Airbus A320", "Adelaide", 24_600, "W", 18),
-            past(138, Shape.HELICOPTER, "Robinson R44", null, 1_500, "S", 4),
-            past(185, Shape.AIRLINER, "Boeing 737-800", "Sydney", 16_200, "NE", 19),
-            past(222, Shape.LIGHT_PLANE, "Diamond DA40", null, 4_200, "E", 7),
-            past(251, Shape.HELICOPTER, "Police helicopter", null, 1_400, "NE", 6),
-            past(664, Shape.HELICOPTER, "Police helicopter", null, 1_200, "N", 5),
-            past(781, Shape.MILITARY, "C-130J Hercules", null, 6_000, "S", 9),
-            past(846, Shape.AIRLINER, "Boeing 737-800", "Launceston", 7_200, "SE", 10),
-            past(905, Shape.AIRLINER, "Airbus A380", "Dubai", 19_800, "W", 16),
+            past(9, Shape.AIRLINER, "Boeing 737-800", "VH-201", "Perth", 14_300, "W", 12),
+            past(24, Shape.LIGHT_PLANE, "Cessna 172S", "VH-103", null, 2_800, "SE", 8),
+            past(41, Shape.AIRLINER, "Airbus A330-300", "9V-202", "Singapore", 21_000, "NW", 17),
+            past(72, Shape.AIRLINER, "Dash 8 Q400", "VH-203", "Mildura", 8_400, "NW", 9),
+            past(125, Shape.AIRLINER, "Airbus A320", "VH-204", "Adelaide", 24_600, "W", 18),
+            past(138, Shape.HELICOPTER, "Robinson R44", "VH-205", null, 1_500, "S", 4),
+            past(185, Shape.AIRLINER, "Boeing 737-800", "VH-206", "Sydney", 16_200, "NE", 19),
+            past(222, Shape.LIGHT_PLANE, "Diamond DA40", "VH-106", null, 4_200, "E", 7),
+            past(251, Shape.HELICOPTER, "Police helicopter", "VH-104", null, 1_400, "NE", 6),
+            past(664, Shape.HELICOPTER, "Police helicopter", "VH-104", null, 1_200, "N", 5),
+            past(781, Shape.MILITARY, "C-130J Hercules", "A97-207", null, 6_000, "S", 9),
+            past(846, Shape.AIRLINER, "Boeing 737-800", "VH-208", "Launceston", 7_200, "SE", 10),
+            past(905, Shape.AIRLINER, "Airbus A380", "A6-209", "Dubai", 19_800, "W", 16),
         )
 
-        private fun past(minutes: Long, shape: Shape, name: String, to: String?, height: Int, direction: String, km: Int) =
-            PastAlert(MORNING - Duration.ofMinutes(minutes), "past$minutes", shape, name, to, height, direction, km, MELBOURNE)
+        private fun past(
+            minutes: Long, shape: Shape, name: String, registration: String, to: String?, height: Int, direction: String, km: Int,
+        ) = PastAlert(
+            MORNING - Duration.ofMinutes(minutes), "past$minutes", shape, name, registration, to, height, direction, km, MELBOURNE,
+        )
 
         /** Straight behind it, and about 6 km long. */
         private fun trailOf(plane: Plane): List<Position> {

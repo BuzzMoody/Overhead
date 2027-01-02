@@ -28,13 +28,14 @@ shows its notifications.
   is dark after sunset. If there's a photo of the aircraft, it's in the corner.
 - **Has streets or satellite pictures** behind the aircraft, whichever you choose.
 - **Says where it's going,** for most airline flights. Small aircraft don't have a published destination.
-- **Shows every aircraft near you** on a map in the app, with a list of the ones in range. Tap one to see its course, or to
-  open it on ADS-B Exchange. The faint ones are too far away to alert for. It checks as soon as you open the app, then every
-  20 seconds while it's open.
+- **Shows every aircraft near you** on a map in the app, with a list of the ones in range and their registrations. Tap one
+  to see its course, or to open it on ADS-B Exchange. The faint ones are too far away to alert for. It checks as soon as you
+  open the app, then every 20 seconds while it's open.
 - **Shows you the aircraft itself.** Tap the arrow on its card to open its photo, if there is one. The map moves to keep you
   in the middle of what's left.
 - **Remembers what flew over.** Under **Earlier** are your alerts from the last 12 or 24 hours, whichever you choose: what each
-  aircraft was, where it was going, how high it was and how long ago. Tap one to see it on ADS-B Exchange as it was then.
+  aircraft was, its registration, where it was going, how high it was and how long ago. Tap one to see it on ADS-B Exchange
+  as it was then.
 - **Fits your screen,** whether that's a phone, a foldable that's open or standing half open on a table, or a tablet.
 - **Takes you to the aircraft.** Tap an alert, or **View** on it, to see that aircraft's photo and where it is on the app's map. Tap
   **ADSB Exchange** to open it on [that website](https://globe.adsbexchange.com/) instead.

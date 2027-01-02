@@ -31,6 +31,7 @@ class EarlierTest {
     fun `it says what the alert said`() {
         val alert = alert(0)
         assertEquals("Boeing 737-800", alert.name)
+        assertEquals("VH-VXU", alert.registration)
         assertEquals("To Perth \u00b7 14,325 ft \u00b7 W, 12 km", alert.details())
         assertEquals("To Perth \u00b7 14,325 ft", alert.details(short = true))
         val unknown = alert.copy(destination = null, altitudeFt = null, km = 0)
@@ -81,13 +82,21 @@ class EarlierTest {
 
     @Test
     fun `alerts are still there after a restart, newest first`() = runBlocking {
-        val bare = alert(3).copy(destination = null, altitudeFt = null)
+        val bare = alert(3).copy(registration = null, destination = null, altitudeFt = null)
         PastAlerts(file, NOW).run {
             add(bare)
             add(alert(2))
         }
         assertEquals(listOf(alert(2), bare), PastAlerts(file, NOW).all.value)
         assertEquals(listOf("alerts.json"), folder.root.list()?.toList())
+    }
+
+    @Test
+    fun `alerts from before registrations were saved are still there`() {
+        val saved = """{"at":${NOW.epochSecond},"hex":"7c6da0","shape":"AIRLINER","name":"Boeing 737-800","to":"Perth",""" +
+            """"ft":14325,"look":"W","km":12,"lat":-37.8,"lon":144.8}"""
+        file.writeText("[$saved]")
+        assertEquals(listOf(alert(0).copy(registration = null)), PastAlerts(file, NOW).all.value)
     }
 
     @Test

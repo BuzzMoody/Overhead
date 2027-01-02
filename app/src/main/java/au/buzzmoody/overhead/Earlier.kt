@@ -29,6 +29,8 @@ data class PastAlert(
     val hex: String,
     val shape: Shape,
     val name: String,
+    /** Also null for alerts that were saved before this was. */
+    val registration: String?,
     val destination: String?,
     val altitudeFt: Int?,
     /** Which way to look, such as NE. */
@@ -55,6 +57,7 @@ data class PastAlert(
             hex = sighting.plane.hex,
             shape = sighting.plane.shape,
             name = sighting.plane.title,
+            registration = sighting.plane.registration,
             destination = sighting.leg?.to?.place,
             altitudeFt = sighting.plane.altitudeFt,
             direction = compassLetters(sighting.bearing),
@@ -139,6 +142,7 @@ class PastAlerts(private val file: File, now: Instant = Instant.now()) {
         .put("shape", alert.shape.name)
         .put("name", alert.name)
         // Left out if they're null.
+        .put("reg", alert.registration)
         .put("to", alert.destination)
         .put("ft", alert.altitudeFt)
         .put("look", alert.direction)
@@ -154,6 +158,7 @@ class PastAlerts(private val file: File, now: Instant = Instant.now()) {
                 hex = it.getString("hex"),
                 shape = Shape.entries.find { shape -> shape.name == it.getString("shape") } ?: Shape.AIRLINER,
                 name = it.getString("name"),
+                registration = if (it.has("reg")) it.getString("reg") else null,
                 destination = if (it.has("to")) it.getString("to") else null,
                 altitudeFt = if (it.has("ft")) it.getInt("ft") else null,
                 direction = it.getString("look"),

@@ -113,7 +113,7 @@ fun Layouts(screen: Screen, fold: FoldingFeature?) {
             when (opened) {
                 Opened.SOURCES -> Popup(SOURCES_HEADING, sheet = arranged == Arranged.PHONE, { opened = null }) { SourceList() }
                 Opened.NEARBY -> Popup(
-                    "In range (${screen.inRange.size})",
+                    "In range · ${screen.inRange.size}",
                     sheet = arranged == Arranged.PHONE,
                     onClose = { opened = null },
                 ) {
@@ -180,7 +180,7 @@ private fun Book(screen: Screen, bottom: Dp, showNearby: () -> Unit, showEarlier
                             Arrangement.SpaceBetween,
                             Alignment.CenterVertically,
                         ) {
-                            Heading("In range (${screen.inRange.size})", Modifier.weight(1f))
+                            Heading("In range · ${screen.inRange.size}", Modifier.weight(1f))
                             ShowAll(showNearby)
                         }
                         ShortPlaneList(screen, most = 2)
@@ -245,7 +245,7 @@ private fun Wide(screen: Screen, bottom: Dp, showSources: () -> Unit) {
                 OneOf(
                     listOf(
                         Side.RULES to "Rules",
-                        Side.NEARBY to "In range (${screen.inRange.size})",
+                        Side.NEARBY to "In range · ${screen.inRange.size}",
                         Side.EARLIER to EARLIER_HEADING,
                     ),
                     side,
@@ -324,7 +324,7 @@ private fun Tall(screen: Screen, bottom: Dp, showNearby: () -> Unit, showEarlier
                 Column(Modifier.weight(1f), Arrangement.spacedBy(14.dp)) {
                     AfterSunset(screen)
                     if (screen.settings.on) {
-                        Group("In range (${screen.inRange.size})") {
+                        Group("In range · ${screen.inRange.size}") {
                             ShortPlaneList(screen, most = 3)
                             if (screen.inRange.size > 3) ShowAll(showNearby, Modifier.align(Alignment.End))
                         }
