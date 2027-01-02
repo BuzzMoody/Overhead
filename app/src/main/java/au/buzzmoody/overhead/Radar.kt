@@ -181,7 +181,7 @@ fun Radar(screen: Screen, modifier: Modifier, corners: Dp, aspect: Float? = null
             if (hex != null) {
                 val photo = if (place == null) null else CardPhoto(large, place, open, opened, screen.openPhoto)
                 // Its photo was in the alert without a credit, so that's here even if it isn't opened.
-                val alerted = hex == Alerts.EXAMPLE.plane.hex || screen.past.any { it.hex == hex }
+                val alerted = hex == Alerts.EXAMPLE.plane.hex || screen.past.orEmpty().any { it.alert.hex == hex }
                 val credit = large?.photo?.takeIf { alerted && !open && it.link != null }
                 val onClose = { screen.choose(null) }
                 val onHeader = { tall: Int -> header = tall }
@@ -190,7 +190,7 @@ fun Radar(screen: Screen, modifier: Modifier, corners: Dp, aspect: Float? = null
                     Chosen(it.plane.shape, it.plane.name, it.away, details, it.plane.link, { screen.showDetails(it.plane.hex) }, photo, credit, onHeader, onClose)
                 }
                 screen.gone?.let {
-                    Chosen(it.shape, it.name, away = null, it.why, it.link, it.alert?.let { past -> { screen.showDetails(past.id) } }, photo, credit, onHeader, onClose)
+                    Chosen(it.shape, it.name, away = null, it.why, it.link, it.alert?.let { past -> { screen.showAlert(past) } }, photo, credit, onHeader, onClose)
                 }
             }
             Row(Modifier.align(Alignment.BottomStart).padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) {

@@ -47,6 +47,10 @@ object Photos {
     @Throws(IOException::class)
     fun ownerOf(hex: String): String? = known(hex)?.owner
 
+    /** As far as hexdb.io knows. Blocks, so call it off the main thread. */
+    @Throws(IOException::class)
+    fun registrationOf(hex: String): String? = known(hex)?.registration
+
     /** One at a time, as the map's card and the details can ask about the same plane at once. */
     @Synchronized
     private fun known(hex: String): Known? {
@@ -87,14 +91,15 @@ object Photos {
         return if (picture.width > widest) picture.scale(widest, picture.height * widest / picture.width) else picture
     }
 
-    private class Known(val photo: Photo?, val owner: String?) {
+    private class Known(val photo: Photo?, val owner: String?, val registration: String?) {
         companion object {
-            fun from(json: String?) = Known(json?.let(::parse), json?.let(::parseOwner))
+            fun from(json: String?) =
+                Known(json?.let(::parse), json?.let { parse(it, "registered_owner") }, json?.let { parse(it, "registration") })
         }
     }
 
-    internal fun parseOwner(json: String): String? = read(json).run {
-        if (isNull("registered_owner")) null else getString("registered_owner").trim().ifEmpty { null }
+    internal fun parse(json: String, key: String): String? = read(json).run {
+        if (isNull(key)) null else getString(key).trim().ifEmpty { null }
     }
 
     private fun read(json: String): JSONObject = try {

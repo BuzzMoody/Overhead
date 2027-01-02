@@ -9,6 +9,8 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
@@ -24,6 +26,12 @@ fun ActivityController<*>.finish() {
         Thread.sleep(25)
     }
     ShadowLooper.idleMainLooper()
+}
+
+/** Adds these to the past alerts, which are empty at the start of each test. */
+fun haveAlerted(vararg alerts: PastAlert) = runBlocking {
+    val past = PastAlerts.of(RuntimeEnvironment.getApplication())
+    for (alert in alerts) past.add(alert)
 }
 
 /** The pop-ups that are open over it, with the top one last. */

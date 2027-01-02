@@ -12,7 +12,7 @@ shows its notifications.
   <img src=".github/screenshots/phone-photo.png" width="16%" alt="An aircraft picked on the map, with its photo open above it">
   <img src=".github/screenshots/phone-details.png" width="16%" alt="Everything about an Airbus A320: its photo, its route from Perth to Canberra, and how high and fast it is">
   <img src=".github/screenshots/phone-dark.png" width="16%" alt="The first screen in dark mode">
-  <img src=".github/screenshots/phone-earlier.png" width="16%" alt="The alerts from the last day with Airliners chosen, under a search box and buttons for each kind of aircraft">
+  <img src=".github/screenshots/phone-earlier.png" width="16%" alt="The aircraft that flew over today under the hour they did, with a bar for how busy each day was and buttons for kinds of aircraft">
   <img src=".github/screenshots/phone-quiet.png" width="16%" alt="The first screen in Do Not Disturb, which says that alerts are off until it ends">
 </p>
 <p align="center">
@@ -39,10 +39,13 @@ shows its notifications.
   gates and timetables aren't free.
 - **Shows you the aircraft itself.** Tap the arrow on its card to open its photo, if there is one. The map moves to keep you
   in the middle of what's left.
-- **Remembers what flew over.** Under **Earlier** are your alerts from the last 12 or 24 hours, whichever you choose: what each
-  aircraft was, its registration, where it was going, how high it was and how long ago. Tap one to see
-  all of its details, and where it is now. Search them by type, registration or destination, or pick which kinds to list:
-  airliners, light planes, helicopters, military or police.
+- **Remembers everything that flew over.** Under **Earlier** are all of your alerts since you installed it: what each
+  aircraft was, its registration, where it was going, how high it was and when. Tap one to see all of its details, and where
+  it is now. You see one day at a time, and a busy day is split into hours that open. Bars show how busy each day was. Tap
+  one to go to that day, use the arrows, or choose any day from the calendar. Pick airliners, light planes, helicopters, military
+  or police to see only those, or search every day by type, registration or destination.
+- **Counts how often each one comes back.** **4×** beside an aircraft means that you've had four alerts for it. Its details
+  list the other times it has been over you. Tap one of those to see what it was doing then.
 - **Fits your screen,** whether that's a phone, a foldable that's open or standing half open on a table, or a tablet.
 - **Takes you to the aircraft.** Tap an alert, or **View** on it, to see that aircraft's photo and where it is on the app's map. Tap
   **ADSB Exchange** to open it on [that website](https://globe.adsbexchange.com/) instead.
@@ -102,7 +105,8 @@ that aircraft is now. It asks GitHub for new versions of the app as well. Some p
 Planespotters.net. Maps come from [OpenFreeMap](https://openfreemap.org), and satellite pictures from [EOX](https://cloudless.eox.at).
 They can tell roughly which area you're in from the parts of the map that are fetched. Nothing else leaves your phone.
 
-Your alerts from the last 24 hours are kept on your phone, and left out of its backups. Older ones are deleted.
+All of your alerts are kept, but only on your phone. They say roughly where you were and when, so they're left out of its
+backups, and don't move to a new phone. To delete them, clear Overhead's storage in Android's settings, or uninstall it.
 
 ## Help
 

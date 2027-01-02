@@ -1,5 +1,6 @@
 package au.buzzmoody.overhead
 
+import java.time.Instant
 import java.util.Locale
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
@@ -39,6 +40,10 @@ class Details private constructor(
         )
     }
 }
+
+/** What's left of the alerts for this aircraft without the one that this is about, or the one for a plane that's here now. */
+fun Details.others(visits: List<PastAlert>, now: Instant): List<PastAlert> =
+    visits.filter { if (alert != null) it.id != alert.id else it.at <= now - Spotter.FORGET_AFTER }
 
 /** Something to say about a plane. */
 data class Fact(

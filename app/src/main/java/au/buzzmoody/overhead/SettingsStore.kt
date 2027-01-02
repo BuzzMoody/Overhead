@@ -21,7 +21,6 @@ class SettingsStore private constructor(context: Context) {
                 nightPolice = saved.getBoolean("nightPolice", it.nightPolice),
                 map = MapKind.entries.find { kind -> kind.name == saved.getString("map", null) } ?: it.map,
                 sound = AlertSound.entries.find { sound -> sound.name == saved.getString("sound", null) } ?: it.sound,
-                earlierHours = saved.getInt("earlierHours", it.earlierHours),
             )
         },
     )
@@ -41,7 +40,6 @@ class SettingsStore private constructor(context: Context) {
             putBoolean("nightPolice", new.nightPolice)
             putString("map", new.map.name)
             putString("sound", new.sound.name)
-            putInt("earlierHours", new.earlierHours)
         }
     }
 

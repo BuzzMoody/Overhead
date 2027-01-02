@@ -1,5 +1,6 @@
 package au.buzzmoody.overhead
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,6 +85,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Such as "3 aircraft within 30 km". */
@@ -501,13 +503,18 @@ private fun PlaneRow(screen: Screen, sighting: Sighting, row: Int, of: Int, smal
                 sighting.plane.registration,
                 text(if (small) 12 else 13, FontWeight.SemiBold),
             )
-            Text(
-                sighting.whereToLook,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = text(11),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    sighting.whereToLook,
+                    Modifier.weight(1f, fill = false),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = text(11),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // There's more room here than after the name.
+                TimesOver(screen.times[hex] ?: 0)
+            }
         }
         Text(sighting.away, style = title(if (small) 12.5 else 13.5))
     }
@@ -515,9 +522,29 @@ private fun PlaneRow(screen: Screen, sighting: Sighting, row: Int, of: Int, smal
 
 /** Such as "Boeing 737-800 · VH-VXU". The name stands out more, but if there's little room, it's cut short. */
 @Composable
-fun NameAndRegistration(name: String, registration: String?, style: TextStyle) = Row {
+fun NameAndRegistration(name: String, registration: String?, style: TextStyle, times: Int = 0) = Row(
+    verticalAlignment = Alignment.CenterVertically,
+) {
     Text(name, Modifier.weight(1f, fill = false), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
     if (registration != null) Text(" · $registration", fontWeight = FontWeight.Normal, style = style, maxLines = 1)
+    TimesOver(times)
+}
+
+/** How many alerts an aircraft has had, if that's more than one. */
+@Composable
+private fun TimesOver(times: Int) {
+    if (times < 2) return
+    Text(
+        "%,d×".format(Locale.ENGLISH, times),
+        Modifier
+            .padding(start = 6.dp)
+            .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
+            .padding(horizontal = 6.dp)
+            .semantics { contentDescription = "Over you $times times" },
+        color = MaterialTheme.colorScheme.onSecondaryContainer,
+        style = text(10.5, FontWeight.SemiBold),
+        maxLines = 1,
+    )
 }
 
 @Composable
@@ -575,21 +602,18 @@ fun SourceList() {
 /** Comes up from the bottom of a phone, and sits in the middle of anything bigger. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Popup(heading: String, sheet: Boolean, onClose: () -> Unit, under: String = "", content: @Composable ColumnScope.() -> Unit) {
+fun Popup(
+    heading: String,
+    sheet: Boolean,
+    onClose: () -> Unit,
+    under: String = "",
+    top: @Composable () -> Unit = { PopupTop(heading, under, onClose) },
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val colours = MaterialTheme.colorScheme
     val inside = @Composable { modifier: Modifier ->
         Column(modifier) {
-            Row(Modifier.padding(start = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(heading, Modifier.semantics { heading() }, style = title(18))
-                    if (under.isNotEmpty()) Text(under, color = colours.onSurfaceVariant, style = text(12.5))
-                }
-                IconButton(onClose) {
-                    Box(Modifier.size(28.dp).background(colours.surfaceContainerHigh, CircleShape), Alignment.Center) {
-                        Icon(painterResource(R.drawable.ic_close), "Close", Modifier.size(16.dp))
-                    }
-                }
-            }
+            top()
             content()
         }
     }
@@ -606,6 +630,26 @@ fun Popup(heading: String, sheet: Boolean, onClose: () -> Unit, under: String = 
             Surface(Modifier.widthIn(max = 440.dp).heightIn(max = tallest), RoundedCornerShape(28.dp), colours.surface) {
                 inside(Modifier.padding(18.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun PopupTop(heading: String, under: String, onClose: () -> Unit) {
+    Row(Modifier.padding(start = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(heading, Modifier.semantics { heading() }, style = title(18))
+            if (under.isNotEmpty()) Text(under, color = MaterialTheme.colorScheme.onSurfaceVariant, style = text(12.5))
+        }
+        RoundButton(R.drawable.ic_close, "Close", onClose)
+    }
+}
+
+@Composable
+fun RoundButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+    IconButton(onClick) {
+        Box(Modifier.size(28.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape), Alignment.Center) {
+            Icon(painterResource(icon), label, Modifier.size(16.dp))
         }
     }
 }
@@ -640,13 +684,14 @@ private fun rowShape(row: Int, of: Int): RoundedCornerShape {
     return RoundedCornerShape(top, top, bottom, bottom)
 }
 
-/** What happens when it's tapped is in [modifier]. A [chosen] row has a yellow edge. */
+/** What happens when it's tapped is in [modifier]. A [chosen] row has a yellow edge. One that's [high] stands out a little. */
 @Composable
 fun OneRow(
     row: Int,
     of: Int,
     modifier: Modifier = Modifier,
     chosen: Boolean = false,
+    high: Boolean = chosen,
     content: @Composable RowScope.() -> Unit,
 ) {
     val colours = MaterialTheme.colorScheme
@@ -654,7 +699,7 @@ fun OneRow(
         Modifier
             .fillMaxWidth()
             .clip(rowShape(row, of))
-            .background(if (chosen) colours.surfaceContainerHigh else colours.surfaceBright)
+            .background(if (high) colours.surfaceContainerHigh else colours.surfaceBright)
             .drawWithContent {
                 drawContent()
                 if (chosen) drawRect(Yellow, size = Size(3.dp.toPx(), size.height))

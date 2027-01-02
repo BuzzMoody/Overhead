@@ -22,6 +22,7 @@ import java.io.File
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.coroutines.resume
 import kotlin.time.Duration
@@ -174,7 +175,6 @@ class WatchService : LifecycleService() {
                 CHECK_EVERY * (1 shl failures++.coerceAtMost(3))
             }
             spotter.takeGone(Instant.now()).forEach(alerts::clear)
-            past.forgetOld(Instant.now())
             lifecycleScope.launch { lookForUpdate() }
             rest(wait)
         }
@@ -326,6 +326,11 @@ class WatchService : LifecycleService() {
 
 /** Such as 10:42 am. */
 fun clock(time: LocalTime): String = time.format(DateTimeFormatter.ofPattern("h:mm a")).lowercase()
+
+fun clock(at: Instant): String = clock(LocalTime.ofInstant(at, ZoneId.systemDefault()))
+
+/** Such as 6 pm. */
+fun hourOf(hour: Int): String = LocalTime.of(hour, 0).format(DateTimeFormatter.ofPattern("h a")).lowercase()
 
 class RestartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

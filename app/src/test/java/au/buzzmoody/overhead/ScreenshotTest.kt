@@ -84,7 +84,7 @@ class ScreenshotTest {
         SettingsStore.of(app).update { Settings(on = true) }
         (WatchService.currentNearby as MutableStateFlow).value = 
             Nearby(MELBOURNE, SKY.map { Sighting(it, MELBOURNE, trailOf(it)) }, LocalTime.of(10, 42))
-        (PastAlerts.of(app).all as MutableStateFlow).value = PAST
+        haveAlerted(*PAST.toTypedArray())
     }
 
     @After
@@ -113,7 +113,7 @@ class ScreenshotTest {
 
     @Test
     @Config(qualifiers = "w412dp-h915dp-notnight-320dpi")
-    fun `phone with past airliners`() = compare("phone-earlier", screen(tap = listOf("Show all", "Airliners")))
+    fun `phone with past alerts`() = compare("phone-earlier", screen(tap = listOf("Show all")))
 
     @Test
     @Config(qualifiers = "w412dp-h915dp-notnight-320dpi")
@@ -155,6 +155,9 @@ class ScreenshotTest {
         settle()
         for (words in tap) {
             top(activity).tap(words)
+            settle()
+            // A list has no rows until it has been laid out.
+            top(activity).picture()
             settle()
         }
         if (detailsOf != null) {
@@ -287,16 +290,33 @@ class ScreenshotTest {
             past(24, Shape.LIGHT_PLANE, "Cessna 172S", "VH-103", null, 2_800, "SE", 8),
             past(41, Shape.AIRLINER, "Airbus A330-300", "9V-202", "Singapore", 21_000, "NW", 17),
             past(72, Shape.AIRLINER, "Dash 8 Q400", "VH-203", "Mildura", 8_400, "NW", 9),
+            past(98, Shape.AIRLINER, "Boeing 787-9", "VH-210", "Sydney", 22_800, "N", 14),
             past(125, Shape.AIRLINER, "Airbus A320", "VH-204", "Adelaide", 24_600, "W", 18),
             past(138, Shape.HELICOPTER, "Robinson R44", "VH-205", null, 1_500, "S", 4),
+            past(151, Shape.AIRLINER, "ATR 72-600", "VH-211", "Mildura", 9_700, "NW", 8),
+            past(169, Shape.AIRLINER, "Airbus A321neo", "VH-212", "Brisbane", 19_300, "NE", 16),
             past(185, Shape.AIRLINER, "Boeing 737-800", "VH-206", "Sydney", 16_200, "NE", 19),
             past(222, Shape.LIGHT_PLANE, "Diamond DA40", "VH-106", null, 4_200, "E", 7),
             past(251, Shape.HELICOPTER, "Police helicopter", "VH-104", null, 1_400, "NE", 6),
+            past(268, Shape.AIRLINER, "Boeing 737-800", "VH-213", "Hobart", 12_600, "S", 11),
+            past(277, Shape.AIRLINER, "Dash 8 Q400", "VH-203", "Mildura", 7_900, "NW", 10),
             past(664, Shape.HELICOPTER, "Police helicopter", "VH-104", null, 1_200, "N", 5),
             past(781, Shape.MILITARY, "C-130J Hercules", "A97-207", null, 6_000, "S", 9),
             past(846, Shape.AIRLINER, "Boeing 737-800", "VH-208", "Launceston", 7_200, "SE", 10),
             past(905, Shape.AIRLINER, "Airbus A380", "A6-209", "Dubai", 19_800, "W", 16),
-        )
+            past(2650, Shape.AIRLINER, "Airbus A320", "VH-105", "Canberra", 18_200, "SW", 15),
+            past(2975, Shape.AIRLINER, "Boeing 737-800", "VH-201", "Perth", 13_900, "W", 11),
+            past(4360, Shape.HELICOPTER, "Police helicopter", "VH-104", null, 1_300, "E", 3),
+            past(5775, Shape.AIRLINER, "Airbus A320", "VH-105", "Canberra", 19_400, "SW", 16),
+            past(7330, Shape.AIRLINER, "Dash 8 Q400", "VH-203", "Mildura", 8_900, "NW", 8),
+            past(13160, Shape.AIRLINER, "Airbus A320", "VH-105", "Adelaide", 22_100, "W", 17),
+            past(23105, Shape.AIRLINER, "Boeing 737-800", "VH-201", "Perth", 14_800, "W", 13),
+            past(33430, Shape.AIRLINER, "Airbus A320", "VH-105", "Canberra", 18_700, "SW", 14),
+            past(44660, Shape.HELICOPTER, "Police helicopter", "VH-104", null, 1_500, "SE", 7),
+        ) + listOf(7, 11, 16, 9, 12, 18, 13, 6, 14, 10).flatMapIndexed { daysAgo, more ->
+            // Only for the bars.
+            List(more) { past(1_100L + daysAgo * 1_440 + it * 23, Shape.AIRLINER, "Airbus A320", "VH-${300 + 20 * daysAgo + it}", "Perth", 20_000, "W", 9) }
+        }
 
         private fun past(
             minutes: Long, shape: Shape, name: String, registration: String, to: String?, height: Int, direction: String, km: Int,
@@ -342,6 +362,9 @@ class SavedMaps {
 class DrawnPhotos {
     @Implementation
     fun ownerOf(hex: String): String? = null
+
+    @Implementation
+    fun registrationOf(hex: String): String? = null
 
     @Implementation
     fun largeOf(hex: String): LargePhoto? {
